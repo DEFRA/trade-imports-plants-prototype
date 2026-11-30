@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import { isStubDataMode } from '../../../common/services/mode.js'
+=======
+import { isStubMode } from '../../../common/services/mode.js'
+>>>>>>> upstream/main
 import { addressBookCountryCodesMatching } from '../countries/index.js'
 import * as client from './client.js'
 import { STUB_BOOK as STUB_ROWS } from './stub/index.js'
@@ -54,7 +58,11 @@ const recordsFromEveryLivePage = async (orgId, query) => {
  * optional role: a record holding that role, or holding no role at all,
  * matches; with no role given, every matching record does. */
 export const addresses = async (orgId, { query = '', role } = {}) => {
+<<<<<<< HEAD
   const matching = isStubDataMode()
+=======
+  const matching = isStubMode()
+>>>>>>> upstream/main
     ? STUB_BOOK.filter((record) => matchesSearch(record, query))
     : await recordsFromEveryLivePage(orgId, query)
   return matching.filter((record) => offeredForRole(record, role))

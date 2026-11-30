@@ -8,7 +8,11 @@ import {
   postHandlerOf,
   reviewChangeLinkQuery,
   trailQuery,
+<<<<<<< HEAD
   unavailableBackendError
+=======
+  loggedBackendRefusal
+>>>>>>> upstream/main
 } from '../../../../../../../engine/test-support.js'
 import { pagePath } from '../../../../../../../shared/paths.js'
 import {
@@ -238,7 +242,11 @@ describe('POST commodities — save failures', () => {
   useStubbedHighRiskPlantsJourney()
 
   it('Should re-render a backend request failure at 500 with the banner', async () => {
+<<<<<<< HEAD
     const failure = unavailableBackendError('save answers')
+=======
+    const failure = loggedBackendRefusal('save answers')
+>>>>>>> upstream/main
 
     const result = await driveHandler(post, {
       saveFailure: failure,
@@ -250,7 +258,10 @@ describe('POST commodities — save failures', () => {
     expect(result.view.context.recoverableError).toBe(true)
     expectOneSaveFallbackLogged(result.logger, {
       journeyId: result.journeyId,
+<<<<<<< HEAD
       err: failure,
+=======
+>>>>>>> upstream/main
       action: 'remove-line',
       index: 0
     })

@@ -4,7 +4,11 @@ import {
   driveHandler,
   expectNoRefusalLogged,
   postHandlerOf,
+<<<<<<< HEAD
   unavailableBackendError
+=======
+  loggedBackendRefusal
+>>>>>>> upstream/main
 } from '../../../../../../engine/test-support.js'
 import { hubPath, pagePath } from '../../../../../../shared/paths.js'
 import { withTrail } from '../../../../../../shared/kit.js'
@@ -259,7 +263,11 @@ describe('POST arrival-status — save failures', () => {
   useStubbedHighRiskPlantsJourney()
 
   it('Should re-render a backend request failure at 500 with the banner and the value', async () => {
+<<<<<<< HEAD
     const failure = unavailableBackendError('save answers')
+=======
+    const failure = loggedBackendRefusal('save answers')
+>>>>>>> upstream/main
 
     const result = await driveHandler(post, {
       saveFailure: failure,

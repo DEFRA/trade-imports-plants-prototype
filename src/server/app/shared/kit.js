@@ -1,12 +1,26 @@
 import { dashboardPath, hubPath, pagePath, pageRoutePath } from './paths.js'
 import { setIdForPath, withSetContext } from './set-context.js'
+<<<<<<< HEAD
 import { AMEND, DELETED, DRAFT, SUBMITTED } from '../engine/index.js'
+=======
+import {
+  AMEND,
+  DELETED,
+  DRAFT,
+  isStaleConcurrencyRefusal,
+  SUBMITTED
+} from '../engine/index.js'
+>>>>>>> upstream/main
 import { nextStepLanding } from '../flow/navigation.js'
 import { journeyLayout, journeySectionCaption } from '../flow/journey-flow.js'
 import { copyFor } from './copy.js'
 import { copy as sharedEn } from './copy.en.js'
 import { copy as sharedCy } from './copy.cy.js'
 import { isRecoverableBackendError } from '../services/persistence/records/errors.js'
+<<<<<<< HEAD
+=======
+import { errFieldUnlessLogged } from '../../common/helpers/logging/logged-error.js'
+>>>>>>> upstream/main
 import { pushTrail } from './trail.js'
 
 export {
@@ -24,8 +38,13 @@ export {
 export const routeOptions = { auth: 'session' }
 
 /**
+<<<<<<< HEAD
  * The options for a route that renders a page. The page rides on the route as
  * `app.page`, where the phase banner reads its maturity level.
+=======
+ * The route options for a page: session auth, with the page descriptor as
+ * `app.page`.
+>>>>>>> upstream/main
  *
  * @param {{ maturity?: string }} page - the page descriptor from its feature's `page.js`.
  * @returns {{ auth: string, app: { page: object } }} the route options.
@@ -281,7 +300,12 @@ export const base = (
 
 /**
  * Runs a save and answers a recoverable backend failure with the page's
+<<<<<<< HEAD
  * fallback, logging the failure once at warn.
+=======
+ * fallback, logging the fallback taken once at warn, with the failure as `err`
+ * unless its refusal was logged when it was raised.
+>>>>>>> upstream/main
  *
  * @param {object} request - the request being answered.
  * @param {() => Promise<*>} saveThunk - makes the save.
@@ -300,7 +324,7 @@ export const recoverableSave = async (
   try {
     return { value: await saveThunk() }
   } catch (error) {
-    if (error?.code === 'STALE_CONCURRENCY_TOKEN') {
+    if (isStaleConcurrencyRefusal(error)) {
       throw error
     }
     if (isRecoverableBackendError(error)) {
@@ -309,7 +333,11 @@ export const recoverableSave = async (
           ...ids,
           journeyId: request.params.journeyId,
           route: request.route?.path,
+<<<<<<< HEAD
           err: error
+=======
+          ...errFieldUnlessLogged(error)
+>>>>>>> upstream/main
         },
         SAVE_FALLBACK_LOG_MESSAGE
       )
@@ -323,7 +351,11 @@ const redirectOnStaleAction = (post) => async (request, h) => {
   try {
     return await post(request, h)
   } catch (error) {
+<<<<<<< HEAD
     if (error?.code === 'STALE_CONCURRENCY_TOKEN') {
+=======
+    if (isStaleConcurrencyRefusal(error)) {
+>>>>>>> upstream/main
       request.logger.info(
         {
           journeyId: request.params?.journeyId,

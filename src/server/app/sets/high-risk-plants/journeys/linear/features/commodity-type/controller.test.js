@@ -10,7 +10,11 @@ import {
   postHandlerOf,
   reviewChangeLinkQuery,
   trailQuery,
+<<<<<<< HEAD
   unavailableBackendError
+=======
+  loggedBackendRefusal
+>>>>>>> upstream/main
 } from '../../../../../../engine/test-support.js'
 import {
   dashboardPath,
@@ -392,7 +396,11 @@ describe('POST commodity-type — save failures', () => {
   useStubbedHighRiskPlantsJourney()
 
   it('Should re-render a backend request failure at 500 with the banner and the value', async () => {
+<<<<<<< HEAD
     const failure = unavailableBackendError('save answers')
+=======
+    const failure = loggedBackendRefusal('save answers')
+>>>>>>> upstream/main
 
     const result = await driveHandler(post, {
       saveFailure: failure,
@@ -403,8 +411,12 @@ describe('POST commodity-type — save failures', () => {
     expect(result.view.context.recoverableError).toBe(true)
     expect(result.view.context.values).toEqual({ commodityType: POTATOES })
     expectOneSaveFallbackLogged(result.logger, {
+<<<<<<< HEAD
       journeyId: result.journeyId,
       err: failure
+=======
+      journeyId: result.journeyId
+>>>>>>> upstream/main
     })
   })
 

@@ -1,6 +1,11 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+<<<<<<< HEAD
 import createFetchMock from 'vitest-fetch-mock'
 import { config } from '../../../config/config.js'
+=======
+import { config } from '../../../config/config.js'
+import { fetchMock } from '../../common/test-helpers/dependency-answers.js'
+>>>>>>> upstream/main
 import { restoreConfigAfterEach } from '../../common/test-helpers/restore-config-after-each.js'
 import { buildDispatch } from '../flow/dispatch.js'
 import { isCopyLeaf, leaves } from '../shared/copy-leaves.js'
@@ -11,9 +16,20 @@ import {
 } from '../shared/kit.js'
 import { store } from './store.js'
 import { knownJourneysCookie } from './journey.js'
+<<<<<<< HEAD
 import { configureRecords, records } from './persistence/records.js'
 import { configureSession } from './persistence/session.js'
 import { BackendRequestError } from '../services/persistence/records/errors.js'
+=======
+import {
+  configureRecords,
+  records,
+  STALE_CONCURRENCY_TOKEN
+} from './persistence/records.js'
+import { configureSession } from './persistence/session.js'
+import { BackendRequestError } from '../services/persistence/records/errors.js'
+import { markErrorLogged } from '../../common/helpers/logging/logged-error.js'
+>>>>>>> upstream/main
 import { records as recordsReal } from '../services/persistence/records/real/index.js'
 import { records as recordsStub } from '../services/persistence/records/stub/index.js'
 import { session as sessionStub } from '../services/persistence/session/stub.js'
@@ -154,6 +170,7 @@ export const expectNoRefusalLogged = (logger) =>
 export const expectOneRefusalLogged = (logger, refusal) =>
   expectOneLogged(logger, refusalEntry(refusal))
 
+<<<<<<< HEAD
 /** The log entry for a save fallback: the journey id, the caught error and
  * any ids the page passed. */
 export const saveFallbackEntry = ({ journeyId, err, ...ids }) => ({
@@ -171,6 +188,45 @@ export const unavailableBackendError = (operation) =>
     status: 503,
     statusText: 'Service Unavailable'
   })
+=======
+/** The log entry for a save fallback: the journey id and any ids the page
+ * passed, at warn. */
+export const saveFallbackEntry = ({ journeyId, ...ids }) => ({
+  level: 'warn',
+  message: SAVE_FALLBACK_LOG_MESSAGE,
+  fields: expect.objectContaining({ journeyId, ...ids })
+})
+
+/** Asserts the logger holds one line, the save fallback's, with no error in
+ * its fields. */
+export const expectOneSaveFallbackLogged = (logger, fallback) => {
+  expectOneLogged(logger, saveFallbackEntry(fallback))
+  expect(logger.entries[0].fields).not.toHaveProperty('err')
+}
+
+/** The recoverable records error for a backend that answered 503 to
+ * `operation`, marked as already logged by the records adapter. */
+export const loggedBackendRefusal = (operation) =>
+  markErrorLogged(
+    new BackendRequestError(operation, {
+      status: 503,
+      statusText: 'Service Unavailable'
+    })
+  )
+
+/**
+ * The records error for a backend that refused `operation` with 409 because
+ * the posted concurrency token was stale.
+ */
+export const staleConcurrencyRefusal = (operation) =>
+  Object.assign(
+    new BackendRequestError(operation, {
+      status: 409,
+      statusText: 'Conflict'
+    }),
+    { code: STALE_CONCURRENCY_TOKEN }
+  )
+>>>>>>> upstream/main
 
 export const journeyRequest = (
   journeyId,
@@ -327,7 +383,11 @@ export const postHandlerEndingWith = (featureModule, pathSuffix) =>
     (route) => route.method === 'POST' && route.path.endsWith(pathSuffix)
   ).handler
 
+<<<<<<< HEAD
 export const fetchMock = createFetchMock(vi)
+=======
+export { fetchMock }
+>>>>>>> upstream/main
 
 export const resetMocksAndConfigAfterTests = (...configKeys) => {
   restoreConfigAfterEach(['stubMode', ...configKeys])
@@ -380,10 +440,16 @@ export const addressBookRequestUrls = () =>
     .map((request) => request.url)
     .filter((url) => url.includes('/addresses'))
 
+<<<<<<< HEAD
 export const useStubbedJourney = (setId, dispatchPages) => {
   beforeAll(() => {
     configureSession(setId, sessionStub)
     buildDispatch(setId, dispatchPages)
+=======
+const useEmptyStubStore = (setId) => {
+  beforeAll(() => {
+    configureSession(setId, sessionStub)
+>>>>>>> upstream/main
   })
   beforeEach(async () => {
     configureRecords(setId, recordsStub)
@@ -391,6 +457,30 @@ export const useStubbedJourney = (setId, dispatchPages) => {
   })
 }
 
+<<<<<<< HEAD
+=======
+export const useStubbedJourney = (setId, dispatchPages) => {
+  useEmptyStubStore(setId)
+  beforeAll(() => {
+    buildDispatch(setId, dispatchPages)
+  })
+}
+
+/** Before each test, puts `setId` on the stub records and session and creates
+ * one draft journey. Returns its current id and a request made for it. */
+export const useFreshDraftJourney = (setId) => {
+  let journeyId
+  useEmptyStubStore(setId)
+  beforeEach(async () => {
+    journeyId = (await records.create()).journeyId
+  })
+  return {
+    journeyId: () => journeyId,
+    request: () => journeyRequest(journeyId)
+  }
+}
+
+>>>>>>> upstream/main
 export const useBackendRecords = (setId) => {
   beforeAll(() => {
     configureRecords(setId, recordsReal)

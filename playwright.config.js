@@ -119,7 +119,10 @@ export default defineConfig({
       env: {
         PORT: String(port),
         STUB_MODE: 'true',
+<<<<<<< HEAD
         PROTOTYPE_SEED: 'false',
+=======
+>>>>>>> upstream/main
         NUNJUCKS_NO_CACHE: 'false',
         NUNJUCKS_WATCH: 'false'
       },

@@ -18,7 +18,11 @@ import {
   journeyRequest,
   requestAsSessionHoldingNoJourney,
   stubH,
+<<<<<<< HEAD
   unavailableBackendError
+=======
+  loggedBackendRefusal
+>>>>>>> upstream/main
 } from '../../../../../../engine/test-support.js'
 import { records as recordsStub } from '../../../../../../services/persistence/records/stub/index.js'
 import * as cancelAmend from './controller.js'
@@ -34,7 +38,7 @@ const startAmend = async () => {
     journey.journeyId,
     assembleFulfilments({ producerIdentificationNumber: 'SubmittedRef' })
   )
-  const submitted = await records.finalise(journey.journeyId)
+  const submitted = await records.submit(journey.journeyId)
   await records.amend(journey.journeyId)
   await records.replaceFulfilment(
     journey.journeyId,
@@ -91,7 +95,7 @@ describe('cancel amendment routes', () => {
   it('Should redirect non-AMEND journeys without attempting the transition', async () => {
     const draft = await store.create()
     const submitted = await store.create()
-    await records.finalise(submitted.journeyId)
+    await records.submit(submitted.journeyId)
 
     expect(await get(journeyRequest(draft.journeyId), stubH())).toEqual({
       redirect: SET_BASE
@@ -135,7 +139,11 @@ describe('cancel amendment routes', () => {
   })
 
   it('Should re-render confirmation at 500 with the recoverable-save banner after a backend failure', async () => {
+<<<<<<< HEAD
     const failure = unavailableBackendError('cancel amend')
+=======
+    const failure = loggedBackendRefusal('cancel amend')
+>>>>>>> upstream/main
     configureRecords(SET_ID, {
       ...recordsStub,
       cancelAmend: async () => {
@@ -154,6 +162,10 @@ describe('cancel amendment routes', () => {
     expect(response.view).toBe(
       'high-risk-plants/journeys/linear/features/cancel-amend/template'
     )
+<<<<<<< HEAD
     expectOneSaveFallbackLogged(request.logger, { journeyId, err: failure })
+=======
+    expectOneSaveFallbackLogged(request.logger, { journeyId })
+>>>>>>> upstream/main
   })
 })

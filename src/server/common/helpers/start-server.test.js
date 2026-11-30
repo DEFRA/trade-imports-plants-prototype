@@ -15,22 +15,28 @@ import { config } from '../../../config/config.js'
 import { statusCodes } from '../constants/status-codes.js'
 import { mockOidcConfig } from '../test-helpers/mock-oidc-config.js'
 import { restoreConfigAfterEach } from '../test-helpers/restore-config-after-each.js'
+<<<<<<< HEAD
 import { recordModuleLoggerInfo } from '../test-helpers/module-logger-lines.js'
+=======
+import { recordEcsLogLines } from '../test-helpers/ecs-log-lines.js'
+>>>>>>> upstream/main
 
 vi.mock('../../../auth/get-oidc-config.js', () => ({
   getOidcConfig: vi.fn(() => Promise.resolve(mockOidcConfig))
 }))
 
-// Wrap createServer so server.start() calls initialize() instead of binding
-// to a port — inject() works after initialize(), no available port needed.
+async function createServerThatInitialisesOnStart(createRealServer) {
+  const server = await createRealServer()
+  server.start = () => server.initialize()
+  return server
+}
+
 vi.mock('../../server.js', async (importOriginal) => {
   const actual = await importOriginal()
   return {
-    createServer: vi.fn(async () => {
-      const server = await actual.createServer()
-      server.start = () => server.initialize()
-      return server
-    })
+    createServer: vi.fn(() =>
+      createServerThatInitialisesOnStart(actual.createServer)
+    )
   }
 })
 
@@ -49,7 +55,7 @@ describe('#startServer', () => {
       await server?.stop({ timeout: 0 })
     })
 
-    test('Should start up server as expected', async () => {
+    test('answers the health check with 200 and success once started', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/health'
@@ -69,7 +75,11 @@ describe('#startServer', () => {
   })
 
   describe('When no HTTP proxy is configured', () => {
+<<<<<<< HEAD
     const infoLines = recordModuleLoggerInfo()
+=======
+    const ecsLog = recordEcsLogLines()
+>>>>>>> upstream/main
     restoreConfigAfterEach(['httpProxy'])
 
     test('logs once that the retrying keep-alive agent is installed', async () => {
@@ -79,6 +89,7 @@ describe('#startServer', () => {
       await server.stop({ timeout: 0 })
 
       expect(
+<<<<<<< HEAD
         infoLines.entriesWith(
           'Wreck plain-HTTP calls use the retrying keep-alive agent'
         )
@@ -87,12 +98,23 @@ describe('#startServer', () => {
           fields: { keepAliveAgent: true },
           message: 'Wreck plain-HTTP calls use the retrying keep-alive agent'
         }
+=======
+        ecsLog.linesWithMessage(
+          'Wreck plain-HTTP calls use the retrying keep-alive agent'
+        )
+      ).toEqual([
+        expect.objectContaining({ 'log.level': 'info', keepAliveAgent: true })
+>>>>>>> upstream/main
       ])
     })
   })
 
   describe('When an HTTP proxy is configured', () => {
+<<<<<<< HEAD
     const infoLines = recordModuleLoggerInfo()
+=======
+    const ecsLog = recordEcsLogLines()
+>>>>>>> upstream/main
     restoreConfigAfterEach(['httpProxy'])
 
     let originalAgent
@@ -119,6 +141,7 @@ describe('#startServer', () => {
     test('logs once that Wreck keeps its own agent, without the proxy URL', async () => {
       server = await startServer()
 
+<<<<<<< HEAD
       const entries = infoLines.entriesWith(
         'HTTP proxy configured; Wreck keeps its own agent'
       )
@@ -129,6 +152,19 @@ describe('#startServer', () => {
         }
       ])
       expect(JSON.stringify(entries)).not.toContain('proxy.test')
+=======
+      const lines = ecsLog.linesWithMessage(
+        'HTTP proxy configured; Wreck keeps its own agent'
+      )
+      expect(lines).toEqual([
+        expect.objectContaining({
+          'log.level': 'info',
+          keepAliveAgent: false,
+          reason: 'httpProxy'
+        })
+      ])
+      expect(JSON.stringify(lines)).not.toContain('proxy.test')
+>>>>>>> upstream/main
     })
   })
 

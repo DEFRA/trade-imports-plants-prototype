@@ -1,5 +1,10 @@
+<<<<<<< HEAD
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import createFetchMock from 'vitest-fetch-mock'
+=======
+import { beforeEach, describe, expect, it } from 'vitest'
+import { fetchMock } from '../../common/test-helpers/dependency-answers.js'
+>>>>>>> upstream/main
 import {
   cancelAmendJourney,
   copyJourney,
@@ -46,8 +51,12 @@ import {
 
 const { scalarField } = obligationSet()
 
+<<<<<<< HEAD
 const fetchMocker = createFetchMock(vi)
 fetchMocker.enableMocks()
+=======
+fetchMock.enableMocks()
+>>>>>>> upstream/main
 
 const jsonOf = (request) => request.clone().json()
 
@@ -235,18 +244,30 @@ describe('#amendJourney against the backend', () => {
   beforeEach(() => {
     configureRecords(SET_ID, recordsReal)
     configureSession(SET_ID, sessionStub)
+<<<<<<< HEAD
     fetchMocker.resetMocks()
   })
 
   it('Should refuse an id the backend does not hold, log it and send no amend request', async () => {
     fetchMocker.mockResponse('Not Found', { status: 404 })
+=======
+    fetchMock.resetMocks()
+  })
+
+  it('Should refuse an id the backend does not hold, log it and send no amend request', async () => {
+    fetchMock.mockResponse('Not Found', { status: 404 })
+>>>>>>> upstream/main
     const request = journeyRequest(backendJourneyId, { knownJourneyIds: [] })
 
     const editable = await amendJourney(request, recordingH(), backendJourneyId)
 
     expect(editable).toBeUndefined()
     expect(
+<<<<<<< HEAD
       fetchMocker.requests().map(({ method, url }) => ({ method, url }))
+=======
+      fetchMock.requests().map(({ method, url }) => ({ method, url }))
+>>>>>>> upstream/main
     ).toEqual([
       {
         method: 'GET',
@@ -360,11 +381,19 @@ describe('#listKnownJourneys', () => {
 describe('#listKnownJourneys against the backend', () => {
   beforeEach(() => {
     configureRecords(SET_ID, recordsReal)
+<<<<<<< HEAD
     fetchMocker.resetMocks()
   })
 
   it('Should request the page asked for with the organisation header', async () => {
     fetchMocker.mockResponse(
+=======
+    fetchMock.resetMocks()
+  })
+
+  it('Should request the page asked for with the organisation header', async () => {
+    fetchMock.mockResponse(
+>>>>>>> upstream/main
       JSON.stringify({
         page: 2,
         size: 20,
@@ -390,9 +419,15 @@ describe('#listKnownJourneys against the backend', () => {
       await listKnownJourneys(request, { page: 2 })
     })
 
+<<<<<<< HEAD
     const [backendRequest] = fetchMocker.requests()
     expect(backendRequest.url).toBe(
       `${notificationsUrl}?page=2&sort=arrivalDate,desc`
+=======
+    const [backendRequest] = fetchMock.requests()
+    expect(backendRequest.url).toBe(
+      `${notificationsUrl}?page=2&sort=arrivalDate%2Cdesc`
+>>>>>>> upstream/main
     )
     expect(backendRequest.headers.get('Trade-Imports-Organisation-Id')).toBe(
       '5900042'
@@ -404,8 +439,13 @@ describe('backend requests carry the authenticated actor', () => {
   beforeEach(() => {
     configureRecords(SET_ID, recordsReal)
     configureSession(SET_ID, sessionStub)
+<<<<<<< HEAD
     fetchMocker.resetMocks()
     fetchMocker.mockResponse(backendNotification({ status: 'SUBMITTED' }))
+=======
+    fetchMock.resetMocks()
+    fetchMock.mockResponse(backendNotification({ status: 'SUBMITTED' }))
+>>>>>>> upstream/main
   })
 
   it('Should send the authenticated actor as the body of the create request', async () => {
@@ -414,7 +454,11 @@ describe('backend requests carry the authenticated actor', () => {
       recordingH()
     )
 
+<<<<<<< HEAD
     expect(await jsonOf(fetchMocker.requests()[0])).toEqual({
+=======
+    expect(await jsonOf(fetchMock.requests()[0])).toEqual({
+>>>>>>> upstream/main
       notification: { fulfilments: [] },
       actor: authenticatedActor
     })
@@ -451,7 +495,11 @@ describe('backend requests carry the authenticated actor', () => {
         recordingH()
       )
 
+<<<<<<< HEAD
       const lastRequest = fetchMocker.requests().at(-1)
+=======
+      const lastRequest = fetchMock.requests().at(-1)
+>>>>>>> upstream/main
       expect(lastRequest.url).toBe(expectedUrl)
       expect(await jsonOf(lastRequest)).toEqual(authenticatedActor)
     }
@@ -462,13 +510,21 @@ describe('#replaceJourneyFulfilment', () => {
   beforeEach(() => {
     configureRecords(SET_ID, recordsReal)
     configureSession(SET_ID, sessionStub)
+<<<<<<< HEAD
     fetchMocker.resetMocks()
+=======
+    fetchMock.resetMocks()
+>>>>>>> upstream/main
   })
 
   it('Should send the concurrencyToken the first save returned on a second save in the same request', async () => {
     const first = assembleFulfilments({ scalarField: VALUE_ONE })
     const second = assembleFulfilments({ scalarField: VALUE_TWO })
+<<<<<<< HEAD
     fetchMocker.mockResponses(
+=======
+    fetchMock.mockResponses(
+>>>>>>> upstream/main
       [backendNotification(), { status: 200 }],
       [
         backendNotification({
@@ -493,7 +549,11 @@ describe('#replaceJourneyFulfilment', () => {
     await replaceJourneyFulfilment(request, backendJourneyId, first)
     await replaceJourneyFulfilment(request, backendJourneyId, second)
 
+<<<<<<< HEAD
     const puts = fetchMocker.requests().filter(({ method }) => method === 'PUT')
+=======
+    const puts = fetchMock.requests().filter(({ method }) => method === 'PUT')
+>>>>>>> upstream/main
     const tokensSent = await Promise.all(
       puts.map(async (put) => (await jsonOf(put)).notification.concurrencyToken)
     )

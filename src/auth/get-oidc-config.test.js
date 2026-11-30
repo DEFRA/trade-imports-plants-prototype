@@ -1,13 +1,25 @@
 import { vi } from 'vitest'
 import { config } from '../config/config.js'
+<<<<<<< HEAD
 import { getOidcConfig } from './get-oidc-config.js'
 import { readEmfDocuments } from '../server/common/test-helpers/emf-documents.js'
+=======
+import { getOidcConfig, OIDC_DOCUMENT_TIMEOUT_MS } from './get-oidc-config.js'
+import {
+  defraIdDiscoveryCall,
+  defraIdDiscoveryDocument,
+  useDefraIdNetwork
+} from '../server/common/test-helpers/defra-id-network.js'
+import { recordEcsLogLines } from '../server/common/test-helpers/ecs-log-lines.js'
+import { recordEmfDocuments } from '../server/common/test-helpers/emf-documents.js'
+>>>>>>> upstream/main
 import { restoreConfigAfterEach } from '../server/common/test-helpers/restore-config-after-each.js'
 import {
   setStackDefraIdRewrite,
   STACK_DEFRA_ID_REWRITE_KEYS
 } from '../server/common/test-helpers/stack-defra-id-rewrite.js'
 
+<<<<<<< HEAD
 const wreckGetMock = vi.hoisted(() => vi.fn())
 const getTraceIdMock = vi.hoisted(() => vi.fn())
 
@@ -15,13 +27,25 @@ vi.mock('@hapi/wreck', () => ({
   default: { get: wreckGetMock }
 }))
 
+=======
+const getTraceIdMock = vi.hoisted(() => vi.fn())
+
+>>>>>>> upstream/main
 vi.mock('@defra/hapi-tracing', () => ({
   getTraceId: getTraceIdMock
 }))
 
 describe('getOidcConfig', () => {
+<<<<<<< HEAD
   const discoveryUrl = 'https://localhost/idp/.well-known/openid-configuration'
+=======
+>>>>>>> upstream/main
   const traceId = 'test-trace-id'
+  const { discoverAt, interceptDiscovery } = useDefraIdNetwork()
+  restoreConfigAfterEach(STACK_DEFRA_ID_REWRITE_KEYS)
+  const emf = recordEmfDocuments()
+  const ecsLog = recordEcsLogLines()
+  let tracingHeader
 
   restoreConfigAfterEach([
     'defraId.oidcDiscoveryUrl',
@@ -32,6 +56,7 @@ describe('getOidcConfig', () => {
   let tracingHeader
 
   beforeEach(() => {
+<<<<<<< HEAD
     wreckGetMock.mockReset()
     getTraceIdMock.mockReset()
     logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -39,9 +64,14 @@ describe('getOidcConfig', () => {
     setStackDefraIdRewrite()
     config.set('defraId.oidcDiscoveryUrl', discoveryUrl)
     tracingHeader = config.get('tracing.header')
+=======
+    getTraceIdMock.mockReset()
+>>>>>>> upstream/main
     getTraceIdMock.mockReturnValue(traceId)
+    tracingHeader = config.get('tracing.header')
   })
 
+<<<<<<< HEAD
   afterEach(() => {
     logSpy.mockRestore()
   })
@@ -74,13 +104,34 @@ describe('getOidcConfig', () => {
       headers: { [tracingHeader]: traceId },
       json: true,
       timeout: 1000
+=======
+  test('returns the discovery document fetched with the trace id, and records a successful defra-id openid-configuration call', async () => {
+    interceptDiscovery()
+      .matchHeader(tracingHeader, traceId)
+      .reply(200, defraIdDiscoveryDocument)
+
+    const result = await getOidcConfig()
+
+    expect(result).toEqual(defraIdDiscoveryDocument)
+    expect(await emf.onlyExternalCall()).toEqual({
+      ...defraIdDiscoveryCall,
+      failure: 0
+>>>>>>> upstream/main
     })
+    const line = ecsLog.onlyExternalCallLine()
+    expect(line['log.level']).toBe('info')
+    expect(line.message).toMatch(
+      /^External call defra-id\/openid-configuration success in \d+ ms$/
+    )
   })
 
   test('sends an empty tracing header when the request has no trace id', async () => {
     getTraceIdMock.mockReturnValue(undefined)
-    wreckGetMock.mockResolvedValue({ payload: {} })
+    interceptDiscovery()
+      .matchHeader(tracingHeader, '')
+      .reply(200, defraIdDiscoveryDocument)
 
+<<<<<<< HEAD
     await getOidcConfig()
 
     expect(wreckGetMock).toHaveBeenCalledWith(
@@ -96,6 +147,18 @@ describe('getOidcConfig', () => {
         token_endpoint: 'https://internal-host:9443/token',
         jwks_uri: 'https://internal-host:9443/jwks'
       }
+=======
+    await expect(getOidcConfig()).resolves.toEqual(defraIdDiscoveryDocument)
+  })
+
+  test('rewrites token_endpoint and jwks_uri hostnames to discovery URL hostname', async () => {
+    setStackDefraIdRewrite()
+    discoverAt('https://localhost')
+    interceptDiscovery('https://localhost').reply(200, {
+      authorization_endpoint: 'https://external-host/auth',
+      token_endpoint: 'https://internal-host:9443/token',
+      jwks_uri: 'https://internal-host:9443/jwks'
+>>>>>>> upstream/main
     })
 
     const result = await getOidcConfig()
@@ -107,6 +170,7 @@ describe('getOidcConfig', () => {
     })
   })
 
+<<<<<<< HEAD
   test('propagates Wreck errors', async () => {
     wreckGetMock.mockRejectedValue(new Error('discovery failed'))
 
@@ -115,5 +179,35 @@ describe('getOidcConfig', () => {
     const [document] = readEmfDocuments(logSpy)
     expect(document.ExternalCallFailure).toBe(1)
     expect(document.Outcome).toBe('failure')
+=======
+  test('rethrows a discovery fetch Defra ID answers with 503, and records it as a failed defra-id openid-configuration call with that status', async () => {
+    interceptDiscovery().reply(503)
+
+    await expect(getOidcConfig()).rejects.toThrow('Service Unavailable')
+
+    expect(await emf.onlyExternalCall()).toEqual({
+      ...defraIdDiscoveryCall,
+      failure: 1
+    })
+    const line = ecsLog.onlyExternalCallLine()
+    expect(line['log.level']).toBe('warn')
+    expect(line.http).toEqual({ response: { status_code: 503 } })
+    expect(line.message).toMatch(
+      /^External call defra-id\/openid-configuration failure in \d+ ms$/
+    )
+  })
+
+  test('gives up on a discovery fetch Defra ID has not answered within the document timeout, and records it as a failed defra-id openid-configuration call', async () => {
+    interceptDiscovery()
+      .delay(OIDC_DOCUMENT_TIMEOUT_MS + 100)
+      .reply(200, defraIdDiscoveryDocument)
+
+    await expect(getOidcConfig()).rejects.toThrow('Client request timeout')
+
+    expect(await emf.onlyExternalCall()).toEqual({
+      ...defraIdDiscoveryCall,
+      failure: 1
+    })
+>>>>>>> upstream/main
   })
 })

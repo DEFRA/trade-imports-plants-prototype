@@ -8,7 +8,11 @@ import {
   expectOneSaveFallbackLogged,
   resetMocksAndConfigAfterTests,
   reviewChangeLinkQuery,
+<<<<<<< HEAD
   unavailableBackendError
+=======
+  loggedBackendRefusal
+>>>>>>> upstream/main
 } from '../../../../../../engine/test-support.js'
 import {
   HTTP_STATUS_BAD_REQUEST,
@@ -268,7 +272,11 @@ describe('Edit address details — where the trader returns to', () => {
   })
 
   it('Should re-render the form and log the save fallback once when saving fails', async () => {
+<<<<<<< HEAD
     const failure = unavailableBackendError('save answers')
+=======
+    const failure = loggedBackendRefusal('save answers')
+>>>>>>> upstream/main
 
     const result = await driveHandler(post, {
       seed,
@@ -280,8 +288,12 @@ describe('Edit address details — where the trader returns to', () => {
     expect(result.view.context.recoverableError).toBe(true)
     expect(result.after.consignor).toEqual(STORED)
     expectOneSaveFallbackLogged(result.logger, {
+<<<<<<< HEAD
       journeyId: result.journeyId,
       err: failure
+=======
+      journeyId: result.journeyId
+>>>>>>> upstream/main
     })
   })
 })

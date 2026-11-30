@@ -16,6 +16,7 @@ const FUNCTION_TYPES = new Set([
   'FunctionExpression'
 ])
 
+<<<<<<< HEAD
 const withoutAllowedTerms = (text, allowed) =>
   allowed.reduce(
     (remaining, term) =>
@@ -27,6 +28,11 @@ export const findTrackingReference = (text, allowed = []) => {
   const checked = withoutAllowedTerms(text, allowed)
   for (const { pattern, label } of TRACKING_REFERENCES) {
     const found = pattern.exec(checked)
+=======
+export const findTrackingReference = (text) => {
+  for (const { pattern, label } of TRACKING_REFERENCES) {
+    const found = pattern.exec(text)
+>>>>>>> upstream/main
     if (found) {
       return { label, match: found[0] }
     }
@@ -92,6 +98,7 @@ const noTrackingReferences = {
       description:
         'Disallow ticket keys, backlog or ruling ids, release names and session vocabulary in comments, test titles and test tags'
     },
+<<<<<<< HEAD
     schema: [
       {
         type: 'object',
@@ -101,6 +108,9 @@ const noTrackingReferences = {
         additionalProperties: false
       }
     ],
+=======
+    schema: [],
+>>>>>>> upstream/main
     messages: {
       inComment:
         'Comment contains {{label}} ("{{match}}"). Say what the code does instead.',
@@ -109,9 +119,14 @@ const noTrackingReferences = {
     }
   },
   create(context) {
+<<<<<<< HEAD
     const allowed = context.options[0]?.allow ?? []
     const reportIfTracked = (node, text, messageId) => {
       const reference = findTrackingReference(text, allowed)
+=======
+    const reportIfTracked = (node, text, messageId) => {
+      const reference = findTrackingReference(text)
+>>>>>>> upstream/main
       if (reference) {
         context.report({ node, messageId, data: reference })
       }

@@ -6,7 +6,11 @@ import {
   postHandlerOf,
   reviewChangeLinkQuery,
   trailQuery,
+<<<<<<< HEAD
   unavailableBackendError
+=======
+  loggedBackendRefusal
+>>>>>>> upstream/main
 } from '../../../../../../../engine/test-support.js'
 import { makeScope } from '../../../../../../../engine/index.js'
 import { hubPath, pagePath } from '../../../../../../../shared/paths.js'
@@ -506,7 +510,11 @@ describe('POST commodities/details — save failures', () => {
   useStubbedHighRiskPlantsJourney()
 
   it('Should re-render a backend request failure at 500 with the banner', async () => {
+<<<<<<< HEAD
     const failure = unavailableBackendError('save answers')
+=======
+    const failure = loggedBackendRefusal('save answers')
+>>>>>>> upstream/main
 
     const result = await driveHandler(post, {
       saveFailure: failure,

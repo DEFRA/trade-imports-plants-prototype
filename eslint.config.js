@@ -1,17 +1,27 @@
+<<<<<<< HEAD
 import { existsSync, readdirSync } from 'node:fs'
+=======
+import { readdirSync } from 'node:fs'
+>>>>>>> upstream/main
 import path from 'node:path'
 import { includeIgnoreFile } from 'eslint/config'
 import { neostandard } from 'neostandard'
 import sonarjs from 'eslint-plugin-sonarjs'
 import { codeQuality } from './eslint-rules/code-quality.js'
+<<<<<<< HEAD
 import { designerRules } from './scripts/designer/eslint-rules/index.js'
+=======
+>>>>>>> upstream/main
 
 const SETS_DIR = path.join(import.meta.dirname, 'src/server/app/sets')
 const SET_NAMES = readdirSync(SETS_DIR, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
+<<<<<<< HEAD
   .filter(
     (entry) => !existsSync(path.join(SETS_DIR, entry.name, 'release.json'))
   )
+=======
+>>>>>>> upstream/main
   .map((entry) => entry.name)
 const PLATFORM_LAYER = [
   'analysis',
@@ -79,10 +89,14 @@ export default [
     files: ['**/*.{js,cjs,mjs}'],
     plugins: { 'code-quality': codeQuality },
     rules: {
+<<<<<<< HEAD
       'code-quality/no-tracking-references': [
         'error',
         { allow: ['design releases?', 'real service'] }
       ],
+=======
+      'code-quality/no-tracking-references': 'error',
+>>>>>>> upstream/main
       'code-quality/no-silent-catch': 'error',
       'code-quality/no-message-only-error-log': 'error'
     }

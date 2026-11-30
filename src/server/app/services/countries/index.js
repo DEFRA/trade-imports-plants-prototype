@@ -8,7 +8,11 @@ import { fetchCountries } from './client.js'
 import { isStubDataMode } from '../../../common/services/mode.js'
 import { withExtraCountries } from '../../../prototype-data/index.js'
 
+<<<<<<< HEAD
 let labels = withExtraCountries({ ...COUNTRY_LABELS })
+=======
+let labels = { ...COUNTRY_LABELS }
+>>>>>>> upstream/main
 let subdivisionLabels = { ...COUNTRY_SUBDIVISIONS.labels }
 let subdivisionToParent = { ...COUNTRY_SUBDIVISIONS.parents }
 let loaded = false
@@ -121,7 +125,11 @@ export const addressCountries = async () => {
 }
 
 const ensureAddressBookCountriesLoaded = async () => {
+<<<<<<< HEAD
   if (isStubDataMode() || addressBookLoaded) {
+=======
+  if (isStubMode() || addressBookLoaded) {
+>>>>>>> upstream/main
     return
   }
   try {

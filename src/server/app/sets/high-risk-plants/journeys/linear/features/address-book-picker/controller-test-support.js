@@ -8,7 +8,11 @@ import {
   expectOneRefusalLogged,
   expectOneSaveFallbackLogged,
   resetMocksAndConfigAfterTests,
+<<<<<<< HEAD
   unavailableBackendError
+=======
+  loggedBackendRefusal
+>>>>>>> upstream/main
 } from '../../../../../../engine/test-support.js'
 import { hubPath, pagePath } from '../../../../../../shared/paths.js'
 import {
@@ -515,7 +519,11 @@ const describeSaveFailures = (picker) => {
     useStubbedHighRiskPlantsJourney()
 
     it('Should re-render a backend request failure at 500 with the banner and the selection, logging the fallback', async () => {
+<<<<<<< HEAD
       const failure = unavailableBackendError('save answers')
+=======
+      const failure = loggedBackendRefusal('save answers')
+>>>>>>> upstream/main
 
       const result = await savedWith(
         { action: 'save', [fieldName]: primaryId },
@@ -526,8 +534,12 @@ const describeSaveFailures = (picker) => {
       expect(result.view.context.recoverableError).toBe(true)
       expect(checkedId(result)).toBe(primaryId)
       expectOneSaveFallbackLogged(result.logger, {
+<<<<<<< HEAD
         journeyId: result.journeyId,
         err: failure
+=======
+        journeyId: result.journeyId
+>>>>>>> upstream/main
       })
     })
 

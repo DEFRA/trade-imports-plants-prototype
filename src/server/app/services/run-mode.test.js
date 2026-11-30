@@ -1,11 +1,25 @@
+<<<<<<< HEAD
 import { describe, expect, it, vi } from 'vitest'
 
 import { resetModulesStubModeAndStubbedGlobals } from '../../common/test-helpers/reset-modules-stub-mode-and-globals.js'
+=======
+import { describe, expect, it } from 'vitest'
 
-const okResponse = (body) => ({ ok: true, json: async () => body })
+import { resetModulesStubModeAndStubbedGlobals } from '../../common/test-helpers/reset-modules-stub-mode-and-globals.js'
+import {
+  okAnswer,
+  okOnlyFor,
+  refusedAnswer,
+  useDependencyAnswers
+} from '../../common/test-helpers/dependency-answers.js'
+>>>>>>> upstream/main
 
-const stubFetch = (impl) => vi.stubGlobal('fetch', vi.fn(impl))
+const SPS_ORIGIN_BLOCK = 'GBNAG_SPS_EX'
 
+const originCountriesServing = (countries) =>
+  okOnlyFor({ pathname: '/countries', blocks: [SPS_ORIGIN_BLOCK] }, countries)
+
+<<<<<<< HEAD
 const okOnlyForBlock = (block, body) => async (url) => {
   if (new URL(url).searchParams.get('blocks') !== block) {
     return { ok: false, status: 400, statusText: 'Unexpected countries query' }
@@ -56,6 +70,10 @@ describe('ports client', () => {
     )
   })
 })
+=======
+resetModulesStubModeAndStubbedGlobals()
+const answerWith = useDependencyAnswers()
+>>>>>>> upstream/main
 
 describe('countries service — stub mode', () => {
   it('Should serve stub data through the accessors without loading', async () => {
@@ -78,24 +96,21 @@ describe('countries service — stub mode', () => {
 
   it('Should short-circuit ensureLoaded and never fetch in stub mode', async () => {
     process.env.STUB_MODE = 'true'
-    const fetchMock = vi.fn(async () =>
-      okResponse([{ code: 'ZZ', name: 'Zedland' }])
+    const fetched = answerWith(() =>
+      okAnswer([{ code: 'ZZ', name: 'Zedland' }])
     )
-    vi.stubGlobal('fetch', fetchMock)
     const countries = await import('./countries/index.js')
     await countries.ensureLoaded()
     expect(await countries.originLabel('AT')).toBe('Austria')
     expect(await countries.originLabel('ZZ')).toBeUndefined()
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(fetched.requests()).toEqual([])
   })
 })
 
 describe('countries service — real mode', () => {
   it('Should self-load on the first reader call and serve fetched data', async () => {
     process.env.STUB_MODE = 'false'
-    // The block code is the one `countries/index.js` asks the reference-data
-    // service for, so it is pinned to that source rather than freely chosen.
-    stubFetch(okOnlyForBlock('GBNAG_SPS_EX', [{ code: 'ZZ', name: 'Zedland' }]))
+    answerWith(originCountriesServing([{ code: 'ZZ', name: 'Zedland' }]))
     const countries = await import('./countries/index.js')
 
     expect(await countries.originLabel('ZZ')).toBe('Zedland')
@@ -111,8 +126,13 @@ describe('countries service — real mode', () => {
 
   it('Should offer each fetched territory on the origin list, held to its country', async () => {
     process.env.STUB_MODE = 'false'
+<<<<<<< HEAD
     stubFetch(
       okOnlyForBlock('GBNAG_SPS_EX', [
+=======
+    answerWith(
+      originCountriesServing([
+>>>>>>> upstream/main
         {
           code: 'FR',
           name: 'France',
@@ -138,26 +158,35 @@ describe('countries service — real mode', () => {
       { code: 'GB', name: 'United Kingdom' },
       { code: 'US', name: 'United States' }
     ]
+<<<<<<< HEAD
     const fetchMock = vi.fn(async (url) =>
       new URL(url).searchParams.has('blocks')
         ? okResponse([{ code: 'ZZ', name: 'Zedland' }])
         : okResponse(unfiltered)
     )
     vi.stubGlobal('fetch', fetchMock)
+=======
+    const fetched = answerWith(
+      okOnlyFor({ pathname: '/countries' }, unfiltered)
+    )
+>>>>>>> upstream/main
     const countries = await import('./countries/index.js')
 
     expect(await countries.addressBookCountries()).toEqual(unfiltered)
     expect(await countries.addressBookCountryName('US')).toBe('United States')
     expect(await countries.addressBookCountryName('XX')).toBe('XX')
+<<<<<<< HEAD
     expect(fetchMock).toHaveBeenCalledTimes(1)
+=======
+    expect(fetched.requests()).toHaveLength(1)
+>>>>>>> upstream/main
   })
 
   it('Should fetch once across many reader calls once loaded', async () => {
     process.env.STUB_MODE = 'false'
-    const fetchMock = vi.fn(
-      okOnlyForBlock('GBNAG_SPS_EX', [{ code: 'ZZ', name: 'Zedland' }])
+    const fetched = answerWith(
+      originCountriesServing([{ code: 'ZZ', name: 'Zedland' }])
     )
-    vi.stubGlobal('fetch', fetchMock)
     const countries = await import('./countries/index.js')
 
     await countries.originLabel('ZZ')
@@ -165,28 +194,24 @@ describe('countries service — real mode', () => {
     await countries.addressCountries()
     await countries.countryCodeOf('Zedland')
 
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetched.requests()).toHaveLength(1)
   })
 
   it('Should re-attempt on a reader call after a prior load failure', async () => {
     process.env.STUB_MODE = 'false'
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('MDM down'))
-      .mockImplementation(
-        okOnlyForBlock('GBNAG_SPS_EX', [{ code: 'ZZ', name: 'Zedland' }])
-      )
-    vi.stubGlobal('fetch', fetchMock)
+    const fetched = answerWith(
+      originCountriesServing([{ code: 'ZZ', name: 'Zedland' }])
+    ).mockRejectOnce(new Error('MDM down'))
     const countries = await import('./countries/index.js')
 
     await expect(countries.originLabel('ZZ')).rejects.toThrow()
     expect(await countries.originLabel('ZZ')).toBe('Zedland')
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetched.requests()).toHaveLength(2)
   })
 
   it('Should reject with a serverUnavailable Boom error on load failure', async () => {
     process.env.STUB_MODE = 'false'
-    stubFetch(async () => ({ ok: false, status: 503, statusText: 'Down' }))
+    answerWith(() => refusedAnswer(503, 'Down'))
     const countries = await import('./countries/index.js')
 
     await expect(countries.originLabel('ZZ')).rejects.toMatchObject({
@@ -213,9 +238,11 @@ describe('ports service — stub mode', () => {
 })
 
 describe('ports service — real mode', () => {
+  const portsServing = () => okAnswer([{ code: 'GB ZZZ', name: 'Zed Port' }])
+
   it('Should self-load on the first reader call and serve fetched ports', async () => {
     process.env.STUB_MODE = 'false'
-    stubFetch(async () => okResponse([{ code: 'GB ZZZ', name: 'Zed Port' }]))
+    answerWith(portsServing)
     const ports = await import('./ports/index.js')
 
     expect(await ports.list()).toEqual([{ code: 'GB ZZZ', name: 'Zed Port' }])
@@ -223,38 +250,31 @@ describe('ports service — real mode', () => {
 
   it('Should fetch once across many reader calls once loaded', async () => {
     process.env.STUB_MODE = 'false'
-    const fetchMock = vi.fn(async () =>
-      okResponse([{ code: 'GB ZZZ', name: 'Zed Port' }])
-    )
-    vi.stubGlobal('fetch', fetchMock)
+    const fetched = answerWith(portsServing)
     const ports = await import('./ports/index.js')
 
     await ports.list()
     await ports.label('GB ZZZ')
     await ports.portOptions()
 
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetched.requests()).toHaveLength(1)
   })
 
   it('Should re-attempt on a reader call after a prior load failure', async () => {
     process.env.STUB_MODE = 'false'
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('MDM down'))
-      .mockImplementation(async () =>
-        okResponse([{ code: 'GB ZZZ', name: 'Zed Port' }])
-      )
-    vi.stubGlobal('fetch', fetchMock)
+    const fetched = answerWith(portsServing).mockRejectOnce(
+      new Error('MDM down')
+    )
     const ports = await import('./ports/index.js')
 
     await expect(ports.list()).rejects.toThrow()
     expect(await ports.list()).toEqual([{ code: 'GB ZZZ', name: 'Zed Port' }])
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetched.requests()).toHaveLength(2)
   })
 
   it('Should reject with a serverUnavailable Boom error on load failure', async () => {
     process.env.STUB_MODE = 'false'
-    stubFetch(async () => ({ ok: false, status: 500, statusText: 'Boom' }))
+    answerWith(() => refusedAnswer(500, 'Boom'))
     const ports = await import('./ports/index.js')
 
     await expect(ports.list()).rejects.toMatchObject({
@@ -264,9 +284,6 @@ describe('ports service — real mode', () => {
   })
 })
 
-// isStubMode's own unit test mocks config; these two run the real convict
-// schema, so they are what proves the STUB_MODE environment variable actually
-// reaches the services above.
 describe('mode resolution', () => {
   it('Should default to real when the flag is unset', async () => {
     delete process.env.STUB_MODE

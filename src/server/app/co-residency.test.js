@@ -162,7 +162,10 @@ describe('co-residency — two sets mounted in one process', () => {
       SIGN_IN_OIDC_PATH,
       '/call-counts',
       '/call-counts',
+<<<<<<< HEAD
       '/examples/{setId}/{example}',
+=======
+>>>>>>> upstream/main
       '/favicon.ico',
       '/health',
       '/public/{param*}',

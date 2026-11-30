@@ -1,9 +1,9 @@
 import { notificationsUrl } from '../config.js'
-import { failed } from '../http/failed.js'
-import { headers } from '../http/headers.js'
+import { send } from '../http/send.js'
 import { marshal } from '../marshal/document.js'
 import { backendFetch } from '../../../../../../common/helpers/call-counts/backend-fetch.js'
 
+<<<<<<< HEAD
 const postTransition = async (url, action, body) => {
   const response = await backendFetch(url, {
     method: 'POST',
@@ -21,33 +21,26 @@ export const finalise = async (journeyId, actor) => {
     `${notificationsUrl}/${journeyId}/submit`,
     'submit notification',
     actor
+=======
+const transition = async (operation, journeyId, path, actor) => {
+  const response = await send(
+    operation,
+    `${notificationsUrl}/${journeyId}/${path}`,
+    { method: 'POST', body: actor },
+    { journeyId }
+>>>>>>> upstream/main
   )
   return marshal(await response.json())
 }
 
-export const amend = async (journeyId, actor) => {
-  const response = await postTransition(
-    `${notificationsUrl}/${journeyId}/amend`,
-    'amend notification',
-    actor
-  )
-  return marshal(await response.json())
-}
+export const submit = (journeyId, actor) =>
+  transition('submit-notification', journeyId, 'submit', actor)
 
-export const cancelAmend = async (journeyId, actor) => {
-  const response = await postTransition(
-    `${notificationsUrl}/${journeyId}/cancel-amend`,
-    'cancel notification amendment',
-    actor
-  )
-  return marshal(await response.json())
-}
+export const amend = (journeyId, actor) =>
+  transition('amend-notification', journeyId, 'amend', actor)
 
-export const softDelete = async (journeyId, actor) => {
-  const response = await postTransition(
-    `${notificationsUrl}/${journeyId}/soft-delete`,
-    'soft-delete notification',
-    actor
-  )
-  return marshal(await response.json())
-}
+export const cancelAmend = (journeyId, actor) =>
+  transition('cancel-amend-notification', journeyId, 'cancel-amend', actor)
+
+export const softDelete = (journeyId, actor) =>
+  transition('soft-delete-notification', journeyId, 'soft-delete', actor)

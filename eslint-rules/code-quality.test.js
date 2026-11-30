@@ -24,6 +24,7 @@ ruleTester.run(
       "const uuid = 'c3d0a1e2-0b1c-4d2e-9f3a-123456789abc'",
       '// Unruled transporters carry no status',
       '// A second lookup is ruled out by the cache',
+<<<<<<< HEAD
       "it('Should keep the ruled out options hidden', () => {})",
       {
         code: "// Copies the design release's pages from the real service\nit('Should list every design release', () => {})",
@@ -42,6 +43,12 @@ ruleTester.run(
         errors: [{ messageId: 'inComment' }]
       },
       {
+=======
+      "it('Should keep the ruled out options hidden', () => {})"
+    ],
+    invalid: [
+      {
+>>>>>>> upstream/main
         code: '// EUDPA-390: decide the search mode',
         errors: [{ messageId: 'inComment' }]
       },

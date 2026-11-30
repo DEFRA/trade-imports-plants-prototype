@@ -4,6 +4,10 @@ import hapiCookie from '@hapi/cookie'
 import Jwt from '@hapi/jwt'
 import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 import { authPlugin, getBellOptions, getCookieOptions } from './auth.js'
+<<<<<<< HEAD
+=======
+import { TOKEN_EXCHANGE_STARTED_AT_KEY } from '../auth/token-exchange-timer.js'
+>>>>>>> upstream/main
 import { config } from '../config/config.js'
 import {
   callCounts,
@@ -13,6 +17,7 @@ import {
 import { callCountsRoutes } from '../server/common/helpers/call-counts/call-counts-routes.js'
 import { clearCallCountTotals } from '../server/common/helpers/call-counts/call-count-totals.js'
 import { createLogger } from '../server/common/helpers/logging/logger.js'
+<<<<<<< HEAD
 import { restoreConfigAfterEach } from '../server/common/test-helpers/restore-config-after-each.js'
 
 const wreckGetMock = vi.hoisted(() => vi.fn())
@@ -249,6 +254,242 @@ describe('auth plugin', () => {
     test('providerParams adds forceReselection for /auth/organisation', () => {
       const options = getBellOptions(oidcConfig)
 
+=======
+import {
+  defraIdDiscoveryDocument,
+  useDefraIdNetwork
+} from '../server/common/test-helpers/defra-id-network.js'
+import { restoreConfigAfterEach } from '../server/common/test-helpers/restore-config-after-each.js'
+
+const AUTH_COOKIE_NAME = 'test-auth-cookie'
+const SIGN_IN_REDIRECT_URL = 'http://localhost:3000/auth/sign-in-oidc'
+
+const configValues = {
+  'defraId.clientId': 'test-client-id',
+  'defraId.clientSecret': 'test-client-secret',
+  'session.cookie.password': 'some-password-32-chars-long-000000',
+  'auth.cookieName': AUTH_COOKIE_NAME,
+  isProduction: false,
+  stubMode: false,
+  'defraId.stateCookieSameSite': 'Lax',
+  'defraId.redirectUrl': SIGN_IN_REDIRECT_URL,
+  'defraId.serviceId': 'service-123',
+  'defraId.policy': 'policy-abc',
+  'defraId.refreshTokens': true
+}
+
+const sessionIdInCache = 'session-1'
+
+const buildRequestWithCachedSession = (userSession) => {
+  const sessions = new Map(userSession ? [[sessionIdInCache, userSession]] : [])
+  return {
+    sessions,
+    request: {
+      server: {
+        app: {
+          cache: {
+            get: async (sessionId) => sessions.get(sessionId) ?? null,
+            set: async (sessionId, value) => {
+              sessions.set(sessionId, value)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+const tokenExpiringIn = (ttlSec, payload = {}) =>
+  Jwt.token.generate(
+    payload,
+    { key: 'test-token-signing-secret', algorithm: 'HS256' },
+    { ttlSec }
+  )
+
+const SECONDS_PER_HOUR = 3600
+const unexpiredToken = tokenExpiringIn(SECONDS_PER_HOUR)
+const expiredToken = tokenExpiringIn(-SECONDS_PER_HOUR)
+
+describe('auth plugin', () => {
+  const {
+    failEveryDiscoveryAttempt,
+    serveDiscovery,
+    stepThroughDiscoveryRetries,
+    interceptToken
+  } = useDefraIdNetwork()
+  restoreConfigAfterEach(Object.keys(configValues))
+
+  beforeEach(() => {
+    for (const [key, value] of Object.entries(configValues)) {
+      config.set(key, value)
+    }
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  describe('register', () => {
+    const buildServer = async () => {
+      const server = hapi.server()
+      server.decorate('server', 'logger', createLogger())
+      await server.register([hapiCookie, hapiBell])
+      return server
+    }
+
+    test('registers Bell with the discovered authorization endpoint and the configured client', async () => {
+      serveDiscovery()
+      const server = await buildServer()
+      await server.register(authPlugin)
+      server.route({
+        method: 'GET',
+        path: '/sign-in-with-defra-id',
+        options: { auth: 'defra-id' },
+        handler: () => 'signed in'
+      })
+
+      const response = await server.inject('/sign-in-with-defra-id')
+
+      const location = new URL(response.headers.location)
+      expect(response.statusCode).toBe(302)
+      expect(`${location.origin}${location.pathname}`).toBe(
+        defraIdDiscoveryDocument.authorization_endpoint
+      )
+      expect(Object.fromEntries(location.searchParams)).toMatchObject({
+        client_id: 'test-client-id',
+        redirect_uri: SIGN_IN_REDIRECT_URL,
+        serviceId: 'service-123',
+        p: 'policy-abc',
+        response_mode: 'query'
+      })
+    })
+
+    test('sets default auth to the session cookie strategy', async () => {
+      serveDiscovery()
+      const server = await buildServer()
+      await server.register(authPlugin)
+      server.route({ method: 'GET', path: '/private', handler: () => 'ok' })
+
+      const response = await server.inject('/private')
+
+      expect(response.statusCode).toBe(302)
+      expect(response.headers.location).toBe(
+        '/auth/sign-in?redirect=%2Fprivate'
+      )
+    })
+
+    test('skips Bell and the OIDC fetch in stub mode, still enforcing session auth', async () => {
+      config.set('stubMode', true)
+      const discovery = serveDiscovery()
+      const server = await buildServer()
+      await server.register(authPlugin)
+      server.route({ method: 'GET', path: '/private', handler: () => 'ok' })
+
+      const response = await server.inject('/private')
+
+      expect(discovery.isDone()).toBe(false)
+      expect(response.statusCode).toBe(302)
+      expect(response.headers.location).toBe(
+        '/auth/sign-in?redirect=%2Fprivate'
+      )
+      expect(() =>
+        server.route({
+          method: 'GET',
+          path: '/sign-in-with-defra-id',
+          options: { auth: 'defra-id' },
+          handler: () => 'signed in'
+        })
+      ).toThrow(/defra-id/)
+    })
+
+    test('registers no Bell strategy when OIDC discovery fails', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      failEveryDiscoveryAttempt(() => new Error('connection refused'))
+      const server = await buildServer()
+
+      const registration = expect(server.register(authPlugin)).rejects.toThrow(
+        'OIDC discovery at'
+      )
+      await stepThroughDiscoveryRetries()
+      await registration
+
+      expect(() =>
+        server.route({
+          method: 'GET',
+          path: '/sign-in-with-defra-id',
+          options: { auth: 'defra-id' },
+          handler: () => 'signed in'
+        })
+      ).toThrow(/defra-id/)
+    })
+  })
+
+  describe('getBellOptions', () => {
+    test('provider.token returns the token endpoint and marks when the exchange started', () => {
+      const request = { app: {} }
+
+      const token = getBellOptions(defraIdDiscoveryDocument).provider.token(
+        request
+      )
+
+      expect(token).toBe(defraIdDiscoveryDocument.token_endpoint)
+      expect(request.app[TOKEN_EXCHANGE_STARTED_AT_KEY]).toEqual(
+        expect.any(Number)
+      )
+    })
+
+    test('sets the configured SameSite on the Bell state cookie', () => {
+      config.set('defraId.stateCookieSameSite', 'Strict')
+
+      expect(getBellOptions(defraIdDiscoveryDocument).isSameSite).toBe('Strict')
+    })
+
+    test('location stores the safe redirect and returns redirectUrl', () => {
+      const stored = {}
+      const request = {
+        query: { redirect: '/some/path?x=1' },
+        yar: { set: (key, value) => (stored[key] = value) }
+      }
+
+      const location = getBellOptions(defraIdDiscoveryDocument).location(
+        request
+      )
+
+      expect(stored).toEqual({ redirect: '/some/path?x=1' })
+      expect(location).toBe(SIGN_IN_REDIRECT_URL)
+    })
+
+    test('location stores the home page when the requested redirect is unsafe', () => {
+      const stored = {}
+      const request = {
+        query: { redirect: 'https://evil.example/path' },
+        yar: { set: (key, value) => (stored[key] = value) }
+      }
+
+      getBellOptions(defraIdDiscoveryDocument).location(request)
+
+      expect(stored).toEqual({ redirect: '/' })
+    })
+
+    test('location stores nothing when no redirect is requested', () => {
+      const stored = {}
+      const request = {
+        query: {},
+        yar: { set: (key, value) => (stored[key] = value) }
+      }
+
+      const location = getBellOptions(defraIdDiscoveryDocument).location(
+        request
+      )
+
+      expect(stored).toEqual({})
+      expect(location).toBe(SIGN_IN_REDIRECT_URL)
+    })
+
+    test('providerParams adds forceReselection for /auth/organisation', () => {
+      const options = getBellOptions(defraIdDiscoveryDocument)
+
+>>>>>>> upstream/main
       const base = options.providerParams({
         path: '/some/other-path',
         query: {}
@@ -295,7 +536,11 @@ describe('auth plugin', () => {
       }
       const credentials = { token: tokenExpiringIn(SECONDS_PER_HOUR, payload) }
 
+<<<<<<< HEAD
       getBellOptions(oidcConfig).provider.profile(credentials)
+=======
+      getBellOptions(defraIdDiscoveryDocument).provider.profile(credentials)
+>>>>>>> upstream/main
 
       expect(credentials.profile).toMatchObject({
         ...payload,
@@ -361,8 +606,15 @@ describe('auth plugin', () => {
         sessionId: sessionIdInCache
       })
 
+<<<<<<< HEAD
       expect(callCountsOf(request).sessionResolutions).toBe(1)
       expect(callCountsOf(request).backendCalls).toBe(0)
+=======
+      expect(callCountsOf(request)).toEqual({
+        sessionResolutions: 1,
+        externalCalls: {}
+      })
+>>>>>>> upstream/main
     })
 
     test('a request with a valid session cookie resolves the session once in a counted route', async () => {
@@ -416,13 +668,21 @@ describe('auth plugin', () => {
         refreshToken: 'refresh-token'
       }
       const { request, sessions } = buildRequestWithCachedSession(userSession)
+<<<<<<< HEAD
+=======
+      const refresh = interceptToken().reply(200, {})
+>>>>>>> upstream/main
 
       const res = await getCookieOptions().validate(request, {
         sessionId: sessionIdInCache
       })
 
       expect(res).toEqual({ isValid: true, credentials: userSession })
+<<<<<<< HEAD
       expect(wreckPostMock).not.toHaveBeenCalled()
+=======
+      expect(refresh.isDone()).toBe(false)
+>>>>>>> upstream/main
       expect(sessions.get(sessionIdInCache)).toEqual({
         token: unexpiredToken,
         refreshToken: 'refresh-token'
@@ -434,11 +694,20 @@ describe('auth plugin', () => {
         token: expiredToken,
         refreshToken: 'old-refresh'
       })
+<<<<<<< HEAD
       wreckPostMock.mockResolvedValue({
         payload: {
           access_token: 'new-access-token',
           refresh_token: 'new-refresh-token'
         }
+=======
+      serveDiscovery()
+      const refresh = interceptToken(
+        (form) => form.refresh_token === 'old-refresh'
+      ).reply(200, {
+        access_token: 'new-access-token',
+        refresh_token: 'new-refresh-token'
+>>>>>>> upstream/main
       })
       const refreshed = {
         token: 'new-access-token',
@@ -449,12 +718,16 @@ describe('auth plugin', () => {
         sessionId: sessionIdInCache
       })
 
+<<<<<<< HEAD
       expect(wreckPostMock).toHaveBeenCalledWith(
         oidcConfig.token_endpoint,
         expect.objectContaining({
           payload: expect.stringContaining('refresh_token=old-refresh')
         })
       )
+=======
+      expect(refresh.isDone()).toBe(true)
+>>>>>>> upstream/main
       expect(sessions.get(sessionIdInCache)).toEqual(refreshed)
       expect(res).toEqual({ isValid: true, credentials: refreshed })
     })
@@ -465,13 +738,19 @@ describe('auth plugin', () => {
         token: expiredToken,
         refreshToken: 'old-refresh'
       })
+      serveDiscovery()
+      const refresh = interceptToken().reply(200, {})
 
       const res = await getCookieOptions().validate(request, {
         sessionId: sessionIdInCache
       })
 
       expect(res).toEqual({ isValid: false })
+<<<<<<< HEAD
       expect(wreckPostMock).not.toHaveBeenCalled()
+=======
+      expect(refresh.isDone()).toBe(false)
+>>>>>>> upstream/main
       expect(sessions.get(sessionIdInCache)).toEqual({
         token: expiredToken,
         refreshToken: 'old-refresh'
@@ -483,7 +762,12 @@ describe('auth plugin', () => {
         token: expiredToken,
         refreshToken: 'old-refresh'
       })
+<<<<<<< HEAD
       wreckPostMock.mockRejectedValue(new Error('refresh failed'))
+=======
+      serveDiscovery()
+      interceptToken().replyWithError(new Error('refresh failed'))
+>>>>>>> upstream/main
 
       const res = await getCookieOptions().validate(request, {
         sessionId: sessionIdInCache
