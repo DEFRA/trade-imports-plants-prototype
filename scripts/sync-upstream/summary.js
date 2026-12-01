@@ -37,6 +37,46 @@ export const serviceArrivedLine = (service) => {
   )
 }
 
+/** How every sync pull request must be merged, said in its body. */
+export const MERGE_METHOD_LINE =
+  '**Merge this pull request with "Create a merge commit", never "Squash and merge".** ' +
+  'A squash merge drops upstream/main as a parent, so the next sync merges every upstream commit since the one before again, and conflicts.'
+
+const shortHash = (hash) => hash.slice(0, 'abcdef1'.length)
+
+/**
+ * The report for a sync refused because main holds an upstream commit that
+ * git does not know is merged.
+ *
+ * @param {object} found - what `findSquashedSync` found.
+ * @param {string} found.base - the merge base git has.
+ * @param {{ hash: string, subject: string }} found.commit - the upstream
+ * commit main already holds.
+ * @returns {string} the markdown report, with the steps that put it right.
+ */
+export const staleBaseSummary = ({ base, commit }) =>
+  [
+    '# Upstream sync refused',
+    '',
+    `main already holds upstream \`${shortHash(commit.hash)}\` (${commit.subject}), ` +
+      `but git's merge base with upstream/main is still \`${shortHash(base)}\`. ` +
+      'A sync pull request was squash merged, which drops the merge parent, ' +
+      `so this sync would merge every upstream commit since \`${shortHash(base)}\` again and conflict.`,
+    '',
+    '## Put it right',
+    '',
+    '1. Check main holds that commit in the paths overrides.json lists as `patched` too: ' +
+      `\`git diff ${shortHash(commit.hash)} main -- <path>\` should show only the prototype's patch.`,
+    "2. On a `chore/` branch from main, record the commit as merged, taking main's tree unchanged:",
+    '',
+    '   ```bash',
+    `   git merge -s ours ${commit.hash} -m "chore: record upstream ${shortHash(commit.hash)} as merged"`,
+    '   ```',
+    '',
+    '3. Merge that branch with "Create a merge commit", then run the sync again.',
+    ''
+  ].join('\n')
+
 export const buildSummary = ({
   branch,
   mergedCommits,
@@ -55,6 +95,7 @@ export const buildSummary = ({
   ]
 
   if (!merged) {
+    lines.push(MERGE_METHOD_LINE, '')
     const arrived = arrivedServices(appliedRules)
     if (arrived.length > 0) {
       lines.push(

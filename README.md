@@ -19,6 +19,14 @@ Run the set's unit suite from the repo root: `npm run test:high-risk-plants`.
 The prototype maintainer reviews and merges designers' pull requests and the
 weekly sync pull requests.
 
+- **Merging a sync pull request.** Always "Create a merge commit", never
+  "Squash and merge". The merge commit's second parent is how git knows
+  `upstream/main` is merged; a squash drops it, and the next sync merges every
+  upstream commit since the sync before again. `npm run sync:upstream`
+  refuses to run when that has happened, names the upstream commit `main`
+  already holds, and gives the `git merge -s ours <commit>` that records it.
+  After merging, `git merge-base origin/main upstream/main` should print
+  `upstream/main`'s commit.
 - **Runtime.** The prototype runs on its own stubs everywhere, sign-in
   included: locally with `npm run dev`, and in CDP dev from the production
   image its own `Dockerfile` builds. `STUB_MODE`'s bypass is honoured in
