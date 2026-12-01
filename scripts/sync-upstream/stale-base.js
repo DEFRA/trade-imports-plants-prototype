@@ -8,30 +8,49 @@
 import { changedPaths, mergeBase, upstreamCommitsSince } from './git.js'
 import { isOverridden } from './rules.js'
 
-const holdsCommit = (base, commit, overrides) => {
-  const upstreamChanges = changedPaths(base, commit.hash).filter(
-    (filePath) => !isOverridden(filePath, overrides)
+const HELD_SHARE = 0.95
+
+const compareWithHead = (base, commit, overrides) => {
+  const notOverridden = (filePath) => !isOverridden(filePath, overrides)
+  const upstreamChanges = changedPaths(base, commit.hash).filter(notOverridden)
+  const ownChanges = changedPaths(`${commit.hash}^`, commit.hash).filter(
+    notOverridden
   )
-  if (upstreamChanges.length === 0) {
-    return false
-  }
   const differFromHead = new Set(changedPaths(commit.hash, 'HEAD'))
-  return upstreamChanges.every((filePath) => !differFromHead.has(filePath))
+  return {
+    upstreamChanges,
+    ownChanges,
+    differing: upstreamChanges.filter((filePath) =>
+      differFromHead.has(filePath)
+    )
+  }
 }
 
+const headHolds = ({ upstreamChanges, ownChanges, differing }) =>
+  upstreamChanges.length > 0 &&
+  upstreamChanges.length - differing.length >=
+    HELD_SHARE * upstreamChanges.length &&
+  ownChanges.every((filePath) => !differing.includes(filePath))
+
 /**
- * The newest upstream commit since the merge base whose every change HEAD
- * already holds, outside the paths overrides.json names.
+ * The newest upstream commit since the merge base that HEAD already holds:
+ * HEAD matches every path the commit itself changed, and at least 95% of
+ * the paths changed since the merge base, outside the paths overrides.json
+ * names.
  *
  * @param {object} overrides - overrides.json, parsed.
- * @returns {{ base: string, commit: { hash: string, subject: string } } | undefined}
- * the merge base and the commit HEAD already holds, or undefined when the
- * merge base is the last upstream commit HEAD holds.
+ * @returns {{ base: string, commit: { hash: string, subject: string }, differing: string[] } | undefined}
+ * the merge base, the commit HEAD already holds and the paths it changed
+ * that HEAD differs in; undefined when HEAD holds no upstream commit past
+ * the merge base.
  */
 export const findSquashedSync = (overrides) => {
   const base = mergeBase()
-  const commit = upstreamCommitsSince(base).find((candidate) =>
-    holdsCommit(base, candidate, overrides)
-  )
-  return commit ? { base, commit } : undefined
+  for (const commit of upstreamCommitsSince(base)) {
+    const comparison = compareWithHead(base, commit, overrides)
+    if (headHolds(comparison)) {
+      return { base, commit, differing: comparison.differing }
+    }
+  }
+  return undefined
 }

@@ -15,6 +15,17 @@ const OVERRIDES = {
   patched: [{ path: 'package.json', why: 'prototype name' }]
 }
 
+const PAGE_COUNT = 20
+const FIRST_PAGE = 'src/pages/page-0.js'
+
+const everyPage = (value) =>
+  Object.fromEntries(
+    Array.from({ length: PAGE_COUNT }, (_, index) => [
+      `src/pages/page-${index}.js`,
+      `export const page = ${value}\n`
+    ])
+  )
+
 const gitEnv = () =>
   Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))
@@ -48,8 +59,8 @@ const makeRepo = () => {
   const base = commit('shared history', {
     'overrides.json': `${JSON.stringify(OVERRIDES)}\n`,
     'package.json': '{ "name": "frontend" }\n',
-    'src/journey.js': 'export const journey = 0\n',
-    'src/engine.js': 'export const engine = 0\n'
+    'src/engine.js': 'export const engine = 0\n',
+    ...everyPage(0)
   })
   return {
     root,
@@ -68,15 +79,15 @@ describe('findSquashedSync', () => {
     repo = makeRepo()
     repo.git('switch', '--quiet', '-c', 'upstream-work')
     upstream = {
-      journey: repo.commit('upstream changes the journey', {
-        'src/journey.js': 'export const journey = 1\n',
+      pages: repo.commit('upstream changes every page', {
+        ...everyPage(1),
         'package.json': '{ "name": "frontend", "version": "1" }\n'
       }),
       engine: repo.commit('upstream changes the engine', {
         'src/engine.js': 'export const engine = 1\n'
       }),
-      later: repo.commit('upstream changes the journey again', {
-        'src/journey.js': 'export const journey = 2\n'
+      later: repo.commit('upstream changes the first page again', {
+        [FIRST_PAGE]: 'export const page = 2\n'
       })
     }
     repo.git('update-ref', 'refs/remotes/upstream/main', 'HEAD')
@@ -91,14 +102,29 @@ describe('findSquashedSync', () => {
 
   test('Should name the newest upstream commit a squash merged sync brought in', () => {
     repo.commit('sync upstream, squash merged', {
-      'src/journey.js': 'export const journey = 1\n',
+      ...everyPage(1),
       'src/engine.js': 'export const engine = 1\n',
       'package.json': '{ "name": "prototype", "version": "1" }\n'
     })
 
     expect(findSquashedSync(OVERRIDES)).toEqual({
       base: repo.base,
-      commit: { hash: upstream.engine, subject: 'upstream changes the engine' }
+      commit: { hash: upstream.engine, subject: 'upstream changes the engine' },
+      differing: []
+    })
+  })
+
+  test('Should still name it, with the one path main changed itself, when main holds 95% of its paths', () => {
+    repo.commit('sync upstream, squash merged, with a prototype change', {
+      ...everyPage(1),
+      [FIRST_PAGE]: "export const page = 'prototype'\n",
+      'src/engine.js': 'export const engine = 1\n'
+    })
+
+    expect(findSquashedSync(OVERRIDES)).toEqual({
+      base: repo.base,
+      commit: { hash: upstream.engine, subject: 'upstream changes the engine' },
+      differing: [FIRST_PAGE]
     })
   })
 
@@ -112,7 +138,7 @@ describe('findSquashedSync', () => {
     expect(findSquashedSync(OVERRIDES)).toBeUndefined()
   })
 
-  test('Should not count an upstream commit whose changes main holds only in part', () => {
+  test('Should find nothing when main holds under 95% of the paths an upstream commit changed', () => {
     repo.commit('prototype takes the engine change alone', {
       'src/engine.js': 'export const engine = 1\n'
     })

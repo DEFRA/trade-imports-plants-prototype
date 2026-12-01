@@ -52,9 +52,11 @@ const shortHash = (hash) => hash.slice(0, 'abcdef1'.length)
  * @param {string} found.base - the merge base git has.
  * @param {{ hash: string, subject: string }} found.commit - the upstream
  * commit main already holds.
+ * @param {string[]} [found.differing] - the paths that commit changed that
+ * main differs in, outside overrides.json.
  * @returns {string} the markdown report, with the steps that put it right.
  */
-export const staleBaseSummary = ({ base, commit }) =>
+export const staleBaseSummary = ({ base, commit, differing = [] }) =>
   [
     '# Upstream sync refused',
     '',
@@ -63,10 +65,16 @@ export const staleBaseSummary = ({ base, commit }) =>
       'A sync pull request was squash merged, which drops the merge parent, ' +
       `so this sync would merge every upstream commit since \`${shortHash(base)}\` again and conflict.`,
     '',
+    '## Paths main differs in',
+    '',
+    `The paths \`${shortHash(commit.hash)}\` changed, outside overrides.json, that main does not match:`,
+    '',
+    listOrNone(differing.map((filePath) => `\`${filePath}\``)),
+    '',
     '## Put it right',
     '',
-    '1. Check main holds that commit in the paths overrides.json lists as `patched` too: ' +
-      `\`git diff ${shortHash(commit.hash)} main -- <path>\` should show only the prototype's patch.`,
+    `1. Check each path above, and each \`patched\` path in overrides.json, with \`git diff ${shortHash(commit.hash)} main -- <path>\`. ` +
+      'It should show only a prototype change, never an upstream change main is missing.',
     "2. On a `chore/` branch from main, record the commit as merged, taking main's tree unchanged:",
     '',
     '   ```bash',
