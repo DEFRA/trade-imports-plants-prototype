@@ -7,6 +7,7 @@ import {
   hubPath,
   pagePath
 } from '../../../../../shared/paths.js'
+import { CYA_SLUG } from '../../../../../shared/kit.js'
 import { store } from '../../../../../engine/store.js'
 import { configureRecords } from '../../../../../engine/persistence/records.js'
 import { configureSession } from '../../../../../engine/persistence/session.js'
@@ -24,9 +25,10 @@ import {
   guardedJourneyPath,
   hasCommittedNotificationAnswers
 } from './entry-guard.js'
+import { recordEmfDocuments } from '../../../../../../common/test-helpers/emf-documents.js'
 
 const ENTRY_SLUG = commodityTypePage.slug
-const NOTIFICATION_VIEW_SLUG = 'notification-view'
+const ENTRY_REDIRECT = 'journey.entry.redirect'
 
 const guardOn = (journeyId, { path } = {}) =>
   entryGuardTarget(
@@ -64,9 +66,7 @@ describe('#guardedJourneyPath', () => {
 
   it('Should guard the overview and every journey page beyond the entry page', () => {
     expect(guardedJourneyPath(hubPath('j-1'))).toBe(true)
-    expect(guardedJourneyPath(pagePath('j-1', NOTIFICATION_VIEW_SLUG))).toBe(
-      true
-    )
+    expect(guardedJourneyPath(pagePath('j-1', CYA_SLUG))).toBe(true)
   })
 })
 
@@ -115,7 +115,7 @@ describe('#entryGuardTarget', () => {
   it('Should reject with not found for a guarded path of a notification that does not exist', async () => {
     await expect(
       guardOn('GBN-0000-0000-0000', {
-        path: pagePath('GBN-0000-0000-0000', NOTIFICATION_VIEW_SLUG)
+        path: pagePath('GBN-0000-0000-0000', CYA_SLUG)
       })
     ).rejects.toMatchObject({ isBoom: true, output: { statusCode: 404 } })
   })
@@ -131,17 +131,14 @@ describe('#entryGuardTarget', () => {
 
     expect(
       await guardOn(journeyId, {
-        path: pagePath(journeyId, NOTIFICATION_VIEW_SLUG)
+        path: pagePath(journeyId, CYA_SLUG)
       })
     ).toBe(pagePath(journeyId, ENTRY_SLUG))
   })
 
   it.each([
     ['Overview', (journeyId) => hubPath(journeyId)],
-    [
-      'the review page',
-      (journeyId) => pagePath(journeyId, NOTIFICATION_VIEW_SLUG)
-    ],
+    ['the review page', (journeyId) => pagePath(journeyId, CYA_SLUG)],
     ['the declaration', (journeyId) => pagePath(journeyId, 'declaration')],
     [
       'the confirmation page',
@@ -188,6 +185,28 @@ describe('#entryGuardTarget', () => {
     const journeyId = await freshJourney({ commodityType: 'potatoes' })
 
     expect(await guardOn(journeyId)).toBeNull()
+  })
+
+  describe(ENTRY_REDIRECT, () => {
+    const emf = recordEmfDocuments()
+
+    it('Should count exactly one redirect for a notification with no entered answer', async () => {
+      const journeyId = await freshJourney()
+
+      await guardOn(journeyId)
+
+      await emf.publishMarkerAndAwaitEarlierPublishes()
+      expect(emf.valuesOf(ENTRY_REDIRECT)).toEqual([1])
+    })
+
+    it('Should count no redirect for a notification with an entered answer', async () => {
+      const journeyId = await freshJourney({ commodityType: 'potatoes' })
+
+      await guardOn(journeyId)
+
+      await emf.publishMarkerAndAwaitEarlierPublishes()
+      expect(emf.valuesOf(ENTRY_REDIRECT)).toEqual([])
+    })
   })
 
   it('Should treat a journey whose only answer is a flow-only key as fresh', async () => {

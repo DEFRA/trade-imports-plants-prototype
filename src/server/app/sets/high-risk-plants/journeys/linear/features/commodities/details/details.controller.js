@@ -18,6 +18,7 @@ import { copy as cy } from '../copy/copy.cy.js'
 import { entryIndexOf, hasEntryIndex } from '../entry-index.js'
 import { commodityTypeHref, detailsHref, listHref } from '../links.js'
 import { CATEGORY, GENUS, LINES } from '../fields.js'
+import { linesOf } from '../lines.js'
 import {
   classesOf,
   entryOf,
@@ -107,7 +108,7 @@ const pageState = async (request, h) => {
   return {
     journey,
     commodityType: answers.commodityType,
-    lines: state.collectionView(answers, [LINES], evaluation)
+    lines: linesOf(answers, evaluation)
   }
 }
 

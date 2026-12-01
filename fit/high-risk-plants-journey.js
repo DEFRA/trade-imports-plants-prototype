@@ -26,6 +26,8 @@ import { copy as pickerCopy } from '../src/server/app/sets/high-risk-plants/jour
 import { copy as hubCopy } from '../src/server/app/sets/high-risk-plants/journeys/linear/features/hub/copy/copy.en.js'
 import { copy as originCopy } from '../src/server/app/sets/high-risk-plants/journeys/linear/features/origin/copy/copy.en.js'
 import { copy as declarationCopy } from '../src/server/app/sets/high-risk-plants/journeys/linear/features/declaration/copy/copy.en.js'
+import { copy as amendCopy } from '../src/server/app/sets/high-risk-plants/journeys/linear/features/amend/copy/copy.en.js'
+import { copy as deleteCopy } from '../src/server/app/sets/high-risk-plants/journeys/linear/features/delete-notification/copy/copy.en.js'
 
 export { TECH_IMPORTS_NAME }
 
@@ -660,6 +662,47 @@ export const notificationReferenceHeading = (page) =>
     exact: true
   })
 
+/**
+ * Confirms the amendment from the amend confirmation page: waits for its
+ * heading, then presses Yes, continue.
+ *
+ * @param {import('@playwright/test').Page} page - on the amend confirmation page
+ */
+export const confirmAmendment = async (page) => {
+  await expect(
+    page.getByRole('heading', { name: amendCopy.title, level: 1 })
+  ).toBeVisible()
+  await page.getByRole('button', { name: amendCopy.confirmButton }).click()
+}
+
+/**
+ * Opens the amend confirmation page for a submitted notification from its
+ * card on the dashboard.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {string} reference - the submitted notification's reference
+ */
+export const openAmendConfirmationFromCard = async (page, reference) => {
+  await page.goto(BASE)
+  await page
+    .getByRole('link', {
+      name: `${dashboardCopy.actions.amend} (${reference})`
+    })
+    .click()
+}
+
+/**
+ * Amends a submitted notification from its card on the dashboard, through
+ * the confirmation page.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {string} reference - the submitted notification's reference
+ */
+export const amendFromCard = async (page, reference) => {
+  await openAmendConfirmationFromCard(page, reference)
+  await confirmAmendment(page)
+}
+
 export const viewHeaderTag = (page, statusText) =>
   page.getByRole('main').getByText(statusText, { exact: true })
 
@@ -712,6 +755,32 @@ export const startNotificationAtOverview = async (page) => {
   await expect(page).toHaveURL(setUrl('/notifications/[^/]+$'))
   return reference
 }
+
+const deleteCardLink = (page, reference) =>
+  page.getByRole('link', {
+    name: `${sharedCopy.notificationActions.delete.text} (${reference})`
+  })
+
+/**
+ * Opens a notification's delete confirmation page from its card on the
+ * dashboard.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {string} reference - the notification's reference
+ */
+export const openDeleteConfirmation = async (page, reference) => {
+  await page.goto(BASE)
+  await deleteCardLink(page, reference).click()
+  await expect(
+    page.getByRole('heading', { name: deleteCopy.title, level: 1 })
+  ).toBeVisible()
+}
+
+export const rowFor = (page, label) =>
+  page
+    .getByRole('term')
+    .filter({ has: page.getByText(label, { exact: true }) })
+    .locator('..')
 
 /**
  * Answers the commodity-type question for a notification with no commodity
@@ -1021,6 +1090,18 @@ export const submitDeclarationFromCheckAnswers = async (page, reference) => {
   await expect(page).toHaveURL(
     new RegExp(`${BASE}/notifications/${reference}/confirmation$`)
   )
+}
+
+/**
+ * Completes a seed-potato notification and submits it from the declaration.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @returns {Promise<string>} the notification's reference
+ */
+export const submitPotatoNotification = async (page) => {
+  const reference = await completePotatoNotification(page)
+  await submitDeclarationFromCheckAnswers(page, reference)
+  return reference
 }
 
 /**

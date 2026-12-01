@@ -29,7 +29,7 @@ const DOVER_OPTION = 'Port of Dover - GB DVR'
 const countries = countryAndSubdivisionEntries()
 const france = countries.find(({ code }) => code === 'FR')
 const ireland = countries.find(({ code }) => code === 'IE')
-const reunion = countries.find(({ code }) => code === 'FR-LRE')
+const belgium = countries.find(({ code }) => code === 'BE')
 const iceland = countries.find(({ code }) => code === 'IS')
 
 const inputFor = (page, inputId) => page.locator(`input#${inputId}`)
@@ -49,9 +49,9 @@ const typeAheads = [
     typed: 'fra',
     suggestion: france.name,
     bold: 'Fra',
-    accentedTyped: 'Réunion',
-    accentedSuggestion: reunion.name,
-    accentedBold: reunion.name,
+    accentedTyped: 'Bélg',
+    accentedSuggestion: belgium.name,
+    accentedBold: 'Belg',
     selectText: originCopy.country.selectText,
     searchPlaceholder: originCopy.country.searchPlaceholder,
     open: startNotificationAtOrigin

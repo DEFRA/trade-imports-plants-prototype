@@ -13,7 +13,8 @@ import * as kit from '../../../../../../shared/kit.js'
 import { copyFor } from '../../../../../../shared/copy.js'
 import * as countries from '../../../../../../services/countries/index.js'
 import * as commodities from '../../../../services/commodities/index.js'
-import { CATEGORY, LINES } from '../commodities/fields.js'
+import { CATEGORY } from '../commodities/fields.js'
+import { linesOf } from '../commodities/lines.js'
 import { originPage as page } from './page.js'
 import { copy as en } from './copy/copy.en.js'
 import { copy as cy } from './copy/copy.cy.js'
@@ -36,9 +37,9 @@ const countryItems = async () => [
 ]
 
 const categoriesOf = (current) =>
-  state
-    .collectionView(current.answers, [LINES], current.evaluation)
-    .map(({ entry }) => entry[CATEGORY])
+  linesOf(current.answers, current.evaluation).map(
+    ({ entry }) => entry[CATEGORY]
+  )
 
 const constraintsOn = (categories) =>
   commodities

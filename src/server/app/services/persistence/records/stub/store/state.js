@@ -14,7 +14,7 @@ const storeFor = () => {
   const setId = currentSetId()
   let store = bySet.get(setId)
   if (!store) {
-    store = { journeys: new Map(), copiesBySourceAndKey: new Map() }
+    store = { journeys: new Map() }
     bySet.set(setId, store)
   }
   return store
@@ -22,6 +22,3 @@ const storeFor = () => {
 
 /** The active set's journeys, by journey id. */
 export const journeys = () => storeFor().journeys
-
-/** The active set's copy results, by source-and-idempotency-key. */
-export const copiesBySourceAndKey = () => storeFor().copiesBySourceAndKey

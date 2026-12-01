@@ -19,6 +19,7 @@ import {
   LINES,
   POTATO_VARIETY
 } from '../commodities/fields.js'
+import { linesOf as sharedLinesOf } from '../commodities/lines.js'
 import { listHrefAfterTypeChange } from '../commodities/links.js'
 import {
   PLANTS_WOOD_DAYS_AFTER_ARRIVAL,
@@ -57,8 +58,7 @@ const typeOptions = (selected) =>
     checked: value === selected
   }))
 
-const linesOf = (current) =>
-  state.collectionView(current.answers, [LINES], current.evaluation)
+const linesOf = (current) => sharedLinesOf(current.answers, current.evaluation)
 
 const linesKeptBy = (lines, commodityType) => {
   const allowed = commodities.categoriesFor(commodityType)
