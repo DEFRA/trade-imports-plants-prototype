@@ -42,7 +42,7 @@ describe('#designerRecords saving to disk', () => {
     const { draft, submitted } = await inRelease(async () => {
       const created = await wrapped.create()
       const toSubmit = await wrapped.create()
-      await wrapped.finalise(toSubmit.journeyId)
+      await wrapped.submit(toSubmit.journeyId)
       return { draft: created, submitted: toSubmit }
     })
 

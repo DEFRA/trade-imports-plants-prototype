@@ -50,7 +50,7 @@ describe('the stub, in stub mode', () => {
       await wrapped.clear()
       const draft = await wrapped.create()
       const submitted = await wrapped.create()
-      await wrapped.finalise(submitted.journeyId)
+      await wrapped.submit(submitted.journeyId)
       const deleted = await wrapped.create()
       await wrapped.softDelete(deleted.journeyId)
       // Made in the release but never opened in this browser.
@@ -253,7 +253,7 @@ describe('the proposed client, against the plants backend', () => {
     }))
 
     await expect(service.searchNotifications(signedIn)).rejects.toThrow(
-      'Failed to search notifications: 503 Service Unavailable'
+      'plants-backend refused to search notifications: 503 Service Unavailable'
     )
   })
 })

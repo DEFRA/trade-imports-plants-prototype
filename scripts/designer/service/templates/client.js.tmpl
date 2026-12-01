@@ -1,5 +1,6 @@
 import { getTraceId } from '@defra/hapi-tracing'
 
+import { config } from '../../../../config/config.js'
 import { ORGANISATION_ID_HEADER } from '../../../common/helpers/organisation-id.js'
 import {
   HTTP_STATUS_BAD_REQUEST,
@@ -11,8 +12,6 @@ import { BackendRequestError } from '../persistence/records/errors.js'
  * `contract.json`. */
 
 const serviceUrl = process.env.__ENV__ ?? '__DEFAULT_URL__'
-
-const tracingHeader = process.env.TRACING_HEADER ?? 'x-cdp-request-id'
 
 /** Rows per page of a picker's results table. */
 export const PAGE_SIZE = 5
@@ -32,7 +31,7 @@ const recordsUrl = (orgId, id) => {
 const headers = (orgId) => ({
   'Content-Type': 'application/json',
   [ORGANISATION_ID_HEADER]: orgId,
-  [tracingHeader]: getTraceId() ?? ''
+  [config.get('tracing.header')]: getTraceId() ?? ''
 })
 
 /**

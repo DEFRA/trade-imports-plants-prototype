@@ -13,7 +13,7 @@ import { recordsPersistence } from './persistence.js'
 const CHANGES = Object.freeze([
   'create',
   'replaceFulfilment',
-  'finalise',
+  'submit',
   'amend',
   'cancelAmend',
   'copy',

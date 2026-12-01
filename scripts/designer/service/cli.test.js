@@ -248,15 +248,15 @@ describe('designer:service', () => {
       )
 
       // The load-bearing shape every service client shares with the synced
-      // real one: the organisation header's import, the trace header fallback,
-      // and the headers() object's three keys, in the same order.
+      // real one: the organisation header's import, the trace header read
+      // from config, and the headers() object's three keys, in the same order.
       const ORG_HEADER =
         "import { ORGANISATION_ID_HEADER } from '../../../common/helpers/organisation-id.js'"
-      const TRACE_FALLBACK = "process.env.TRACING_HEADER ?? 'x-cdp-request-id'"
+      const TRACE_HEADER = "[config.get('tracing.header')]: getTraceId() ?? ''"
       const HEADERS_SHAPE =
-        /headers = \(orgId\) => \(\{\s*'Content-Type': 'application\/json',\s*\[[A-Z_]+\]: orgId,\s*\[tracingHeader\]: getTraceId\(\) \?\? ''/
+        /headers = \(orgId\) => \(\{\s*'Content-Type': 'application\/json',\s*\[[A-Z_]+\]: orgId,\s*\[config\.get\('tracing\.header'\)\]: getTraceId\(\) \?\? ''/
 
-      for (const shared of [ORG_HEADER, TRACE_FALLBACK]) {
+      for (const shared of [ORG_HEADER, TRACE_HEADER]) {
         expect(synced).toContain(shared)
         expect(generated).toContain(shared)
       }

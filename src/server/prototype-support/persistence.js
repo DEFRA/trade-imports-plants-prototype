@@ -68,8 +68,7 @@ export const recordsPersistence = (
     seeded: seed.hasBeenSeeded(setId),
     seededIds: seed.seededIds(setId),
     seededExamples: seed.seededExamples(setId),
-    journeys: [...state.journeys().values()],
-    copies: [...state.copiesBySourceAndKey().entries()]
+    journeys: [...state.journeys().values()]
   })
 
   /** Puts saved records back. Returns how many notifications came back. */
@@ -81,9 +80,6 @@ export const recordsPersistence = (
       }
       for (const journey of saved.journeys) {
         state.journeys().set(journey.id, journey)
-      }
-      for (const [key, journeyId] of saved.copies ?? []) {
-        state.copiesBySourceAndKey().set(key, journeyId)
       }
       if (saved.seeded === true) {
         seed.recordSeeded(
