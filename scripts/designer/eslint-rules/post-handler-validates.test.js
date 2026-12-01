@@ -50,6 +50,19 @@ ruleTester.run('post-handler-validates', postHandlerValidates, {
         return h.redirect('/x')
       }
       export const routes = [{ method: 'POST', path: '/x/delete', handler: remove }]`
+    },
+    // A button that posts only its concurrency token has no answer to
+    // validate.
+    {
+      code: `const copyPost = async (request, h) => {
+        const concurrencyToken =
+          request.payload?.concurrencyToken != null
+            ? Number(request.payload.concurrencyToken)
+            : undefined
+        await service.copy(request.params.id, concurrencyToken)
+        return h.redirect('/x')
+      }
+      export const routes = [{ method: 'POST', path: '/x/copy', handler: copyPost }]`
     }
   ],
   invalid: [
@@ -72,6 +85,17 @@ ruleTester.run('post-handler-validates', postHandlerValidates, {
           return h.redirect('/x')
         }
       }]`,
+      errors: [{ messageId: 'missingValidate' }]
+    },
+    // Reading the concurrency token does not excuse saving the rest of the
+    // payload unchecked.
+    {
+      code: `const edit = async (request, h) => {
+        const token = Number(request.payload.concurrencyToken)
+        await service.update(request.payload.name, token)
+        return h.redirect('/x')
+      }
+      export const routes = [{ method: 'POST', path: '/x/edit', handler: edit }]`,
       errors: [{ messageId: 'missingValidate' }]
     }
   ]
