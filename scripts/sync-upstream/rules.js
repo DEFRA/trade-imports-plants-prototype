@@ -57,6 +57,13 @@ export const classifyPath = (filePath, overrides) => {
   return 'patched'
 }
 
+/** Whether overrides.json names a path in any of its three lists. */
+export const isOverridden = (filePath, overrides) =>
+  matchesAnyGlob(
+    [...overrides.deleted, ...overrides.ours, ...patchedPatterns(overrides)],
+    filePath
+  )
+
 const SERVICE_FOLDER = /^src\/server\/app\/services\/([^/]+)\//
 
 /**

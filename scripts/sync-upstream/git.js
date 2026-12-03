@@ -72,6 +72,24 @@ export const upstreamAlreadyMerged = () => {
   }
 }
 
+export const mergeBase = () => git(['merge-base', 'HEAD', 'upstream/main'])
+
+/** upstream/main's own commits since `base`, newest first, with subjects. */
+export const upstreamCommitsSince = (base) =>
+  gitLines([
+    'log',
+    '--first-parent',
+    '--format=%H %s',
+    `${base}..upstream/main`
+  ]).map((line) => {
+    const [hash, ...subjectParts] = line.split(' ')
+    return { hash, subject: subjectParts.join(' ') }
+  })
+
+/** The paths whose content differs between two commits. */
+export const changedPaths = (from, to) =>
+  gitLines(['diff', '--no-renames', '--name-only', from, to])
+
 export const createSyncBranch = (branchName) => {
   git(['switch', '-c', branchName, 'main'])
   return branchName

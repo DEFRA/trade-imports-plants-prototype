@@ -80,7 +80,9 @@ and sends any other notification on a guarded path to the journey's entry page.
 On a guarded path, the guard itself answers a notification that cannot be found
 with the service's standard page not found (404), on every page, the review
 included, before any page runs, and sends nothing to the entry page or the
-notification list. An exempt path's own page answers not found the same way.
+notification list. Of the exempt paths, cancel-amend and delete answer a
+reference they cannot find with the same standard page not found; the amend
+page and the copy post open the set's own notification list.
 Journeys may use their own set and L2 APIs. They do not import another journey or
 another set.
 
@@ -128,6 +130,9 @@ A request finds its set from its path: the longest mount prefix wins, whatever
 the registration order. `setContextExtension` enters that set on `onRequest`,
 before routing, so the shared error page on an unrouted path and the view
 marshal step, which runs after the handler returns, both resolve the right set.
+`createServer()` in `src/server/server.js` registers it server-wide, not as a
+set's own `onPreAuth`: a request that matches no route runs no route's
+extensions, so a 404 under a set's mount would otherwise have no set.
 `routeWithSetContext()` runs every method a set's route declares — `handler`,
 `options.handler`, `options.pre` and `ext` entries — inside that set.
 
@@ -181,6 +186,10 @@ it on the view and the template posts it back in a hidden field. A save whose
 token is stale throws `STALE_CONCURRENCY_TOKEN`. `kit.pageRoutes()` turns that
 into a redirect to the same page with `?staleAction=1`, and logs it.
 
+The amend confirmation page is an exception: it changes no answer, so its
+form posts the crumb alone and relies on the status re-check in
+`amendableJourney` to refuse an amend that is no longer possible.
+
 ### POST redirects
 
 A POST that saves redirects (post, redirect, get): to `kit.nextTarget()` on
@@ -210,11 +219,21 @@ banner's feedback address, is set in `shared/layout.njk`, not in copy.
 
 ### Backend HTTP clients
 
-Each backend or reference-data call lives in its own module under `services/`,
-for example [`services/ports/client.js`](../services/ports/client.js) and
-[`services/persistence/records/real/http/`](../services/persistence/records/real/http/put.js).
+Each call to an HTTP dependency (journey backend, address book, reference data)
+lives in its own module under `services/`, for example
+[`services/ports/client.js`](../services/ports/client.js) and
+[`services/persistence/records/real/http/`](../services/persistence/records/real/http/send.js).
 A controller calls the service, never `fetch`. Call counting and metrics
 helpers wrap a client; they do not hold one.
+
+A client never calls `fetch` directly either. It goes through
+[`backendFetch`](../../common/helpers/backend-client/backend-fetch.js) or
+[`measureExternalResponse` and `measureExternalCall`](../../common/helpers/metrics/external-call-metrics.js),
+under a fixed operation name, so every call records its metric, log line and
+availability. Each operation is listed in
+[`services/dependency-operations.test.js`](../services/dependency-operations.test.js),
+which proves every listed call records one success or one failure under its
+dependency and operation. A new client call adds its row there.
 
 ## Logging
 
@@ -244,9 +263,15 @@ of a line that is out of range is the example of a refusal that passes its
 reason.
 
 `kit.recoverableSave()` takes the request and logs every save fallback once at
-warn, with `journeyId` and the caught error as `err`, plus any ids the page
-passes it. `recoverableSave` writes that line; a page's fallback callback only
-builds the response.
+warn, with `journeyId` plus any ids the page passes it. `recoverableSave`
+writes the fallback line; a page's fallback callback only builds the response.
+A journey backend refusal is logged with its `err` and the journey as
+`event.reference` where it is raised, and marked as logged, so the fallback
+line leaves `err` out; any other caught error goes on the fallback line as
+`err`. The error page's `catchAll` writes the 5xx `Request failed` line by the
+same rule, so one refused call writes its stack once. Both read the mark through
+`errFieldUnlessLogged` in
+[`common/helpers/logging/logged-error.js`](../../common/helpers/logging/logged-error.js).
 
 A refusal answered by a redirect logs its own named line with the journey id
 and the reason.

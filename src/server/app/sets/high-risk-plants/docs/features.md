@@ -176,7 +176,9 @@ links, copy and validation. See
 
 - A draft and a submitted notification show the view header (status tag,
   reference as heading, date line, Delete, Import reference numbers) in place of
-  the status strip, and only the submitted view offers Amend.
+  the status strip, and only the submitted view offers Amend. Copy as new is
+  always offered too: primary on a draft, secondary beside Amend on a submitted
+  notification.
 - Check your answers' Back link goes to where the trader came from: the last
   journey page, the Overview or the dashboard, on a draft, an amendment and a
   submitted notification alike. Reached any other way it goes to the Overview on a

@@ -7,6 +7,9 @@
  * other path merges normally), runs the same checks CI does, writes a
  * markdown summary and - only with --push - opens a PR for a person to
  * finish anything left conflicted.
+ *
+ * Refuses, exiting 1, when main already holds an upstream commit git does
+ * not know is merged (see stale-base.js): the report says how to record it.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -16,8 +19,10 @@ import { classifyPath, oursAction } from './rules.js'
 import {
   arrivedServices,
   buildSummary,
-  pullRequestDecision
+  pullRequestDecision,
+  staleBaseSummary
 } from './summary.js'
+import { findSquashedSync } from './stale-base.js'
 import { runAllChecks } from './checks.js'
 import {
   commit,
@@ -176,6 +181,13 @@ const main = () => {
         merged: true
       })
     )
+    return
+  }
+
+  const squashedSync = findSquashedSync(loadOverrides())
+  if (squashedSync) {
+    writeSummary(summaryPath, staleBaseSummary(squashedSync))
+    process.exitCode = 1
     return
   }
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import createFetchMock from 'vitest-fetch-mock'
+import { fetchMock } from '../../common/test-helpers/dependency-answers.js'
 import {
+  amendableJourney,
   cancelAmendJourney,
   copyJourney,
   currentJourney,
@@ -46,8 +47,7 @@ import {
 
 const { scalarField } = obligationSet()
 
-const fetchMocker = createFetchMock(vi)
-fetchMocker.enableMocks()
+fetchMock.enableMocks()
 
 const jsonOf = (request) => request.clone().json()
 
@@ -184,69 +184,66 @@ describe('#currentJourney', () => {
   })
 })
 
-describe('#amendJourney', () => {
+describe('#amendableJourney', () => {
   beforeEach(useStubRecords)
 
-  it('Should open a submitted notification the session has not opened for amending and add it to the known list', async () => {
-    const journeyId = await submittedJourney()
-    const h = recordingH()
+  const expectAmendRefusedWithStatus = async (journeyId, status) => {
+    const request = journeyRequest(journeyId, { knownJourneyIds: [journeyId] })
 
-    const editable = await amendJourney(
-      journeyRequest(journeyId, { knownJourneyIds: [] }),
-      h,
-      journeyId
-    )
+    const journey = await amendableJourney(request, recordingH(), journeyId)
 
-    expect(editable.status).toBe('amend')
-    expect((await store.get(journeyId)).status).toBe('amend')
-    expect(h.cookies[knownJourneysCookie()]).toEqual([journeyId])
-  })
+    expect(journey).toBeUndefined()
+    expect((await store.get(journeyId)).status).toBe(status)
+    expect(request.logger.entries).toEqual([
+      {
+        level: 'info',
+        fields: { journeyId, reason: 'not-editable', status },
+        message: 'Amend refused'
+      }
+    ])
+  }
 
   it('Should refuse a deleted notification, leave it deleted and log the refusal once with its status', async () => {
     const journey = await store.create()
     await recordsStub.softDelete(journey.journeyId)
-    const request = journeyRequest(journey.journeyId, {
-      knownJourneyIds: [journey.journeyId]
-    })
 
-    const editable = await amendJourney(
-      request,
-      recordingH(),
-      journey.journeyId
-    )
+    await expectAmendRefusedWithStatus(journey.journeyId, 'deleted')
+  })
 
-    expect(editable).toBeUndefined()
-    expect((await store.get(journey.journeyId)).status).toBe('deleted')
-    expect(request.logger.entries).toEqual([
-      {
-        level: 'info',
-        fields: {
-          journeyId: journey.journeyId,
-          reason: 'not-editable',
-          status: 'deleted'
-        },
-        message: 'Amend refused'
-      }
-    ])
+  it('Should refuse a draft notification, leave it draft and log the refusal once with its status', async () => {
+    const journey = await store.create()
+
+    await expectAmendRefusedWithStatus(journey.journeyId, 'draft')
+  })
+
+  it('Should refuse a notification already being amended, leave it in Amend and log the refusal once with its status', async () => {
+    const journeyId = await submittedJourney()
+    await recordsStub.amend(journeyId)
+
+    await expectAmendRefusedWithStatus(journeyId, 'amend')
   })
 })
 
-describe('#amendJourney against the backend', () => {
+describe('#amendableJourney against the backend', () => {
   beforeEach(() => {
     configureRecords(SET_ID, recordsReal)
     configureSession(SET_ID, sessionStub)
-    fetchMocker.resetMocks()
+    fetchMock.resetMocks()
   })
 
   it('Should refuse an id the backend does not hold, log it and send no amend request', async () => {
-    fetchMocker.mockResponse('Not Found', { status: 404 })
+    fetchMock.mockResponse('Not Found', { status: 404 })
     const request = journeyRequest(backendJourneyId, { knownJourneyIds: [] })
 
-    const editable = await amendJourney(request, recordingH(), backendJourneyId)
+    const journey = await amendableJourney(
+      request,
+      recordingH(),
+      backendJourneyId
+    )
 
-    expect(editable).toBeUndefined()
+    expect(journey).toBeUndefined()
     expect(
-      fetchMocker.requests().map(({ method, url }) => ({ method, url }))
+      fetchMock.requests().map(({ method, url }) => ({ method, url }))
     ).toEqual([
       {
         method: 'GET',
@@ -260,6 +257,36 @@ describe('#amendJourney against the backend', () => {
         message: 'Amend refused'
       }
     ])
+  })
+})
+
+describe('#amendJourney', () => {
+  beforeEach(useStubRecords)
+
+  it('Should open a submitted notification the session has not opened for amending and add it to the known list', async () => {
+    const journeyId = await submittedJourney()
+    const h = recordingH()
+    const request = journeyRequest(journeyId, { knownJourneyIds: [] })
+    const journey = await amendableJourney(request, h, journeyId)
+
+    const editable = await amendJourney(request, h, journey)
+
+    expect(editable.status).toBe('amend')
+    expect((await store.get(journeyId)).status).toBe('amend')
+    expect(h.cookies[knownJourneysCookie()]).toEqual([journeyId])
+  })
+
+  it('Should load the journey only once across a POST’s eligibility check and its amend write', async () => {
+    const journeyId = await submittedJourney()
+    const loadSpy = vi.spyOn(recordsStub, 'load')
+    const request = journeyRequest(journeyId, { knownJourneyIds: [journeyId] })
+    const h = recordingH()
+
+    const journey = await amendableJourney(request, h, journeyId)
+    await amendJourney(request, h, journey)
+
+    expect(loadSpy).toHaveBeenCalledTimes(1)
+    loadSpy.mockRestore()
   })
 })
 
@@ -360,11 +387,11 @@ describe('#listKnownJourneys', () => {
 describe('#listKnownJourneys against the backend', () => {
   beforeEach(() => {
     configureRecords(SET_ID, recordsReal)
-    fetchMocker.resetMocks()
+    fetchMock.resetMocks()
   })
 
   it('Should request the page asked for with the organisation header', async () => {
-    fetchMocker.mockResponse(
+    fetchMock.mockResponse(
       JSON.stringify({
         page: 2,
         size: 20,
@@ -390,9 +417,9 @@ describe('#listKnownJourneys against the backend', () => {
       await listKnownJourneys(request, { page: 2 })
     })
 
-    const [backendRequest] = fetchMocker.requests()
+    const [backendRequest] = fetchMock.requests()
     expect(backendRequest.url).toBe(
-      `${notificationsUrl}?page=2&sort=arrivalDate,desc`
+      `${notificationsUrl}?page=2&sort=arrivalDate%2Cdesc`
     )
     expect(backendRequest.headers.get('Trade-Imports-Organisation-Id')).toBe(
       '5900042'
@@ -404,8 +431,8 @@ describe('backend requests carry the authenticated actor', () => {
   beforeEach(() => {
     configureRecords(SET_ID, recordsReal)
     configureSession(SET_ID, sessionStub)
-    fetchMocker.resetMocks()
-    fetchMocker.mockResponse(backendNotification({ status: 'SUBMITTED' }))
+    fetchMock.resetMocks()
+    fetchMock.mockResponse(backendNotification({ status: 'SUBMITTED' }))
   })
 
   it('Should send the authenticated actor as the body of the create request', async () => {
@@ -414,7 +441,7 @@ describe('backend requests carry the authenticated actor', () => {
       recordingH()
     )
 
-    expect(await jsonOf(fetchMocker.requests()[0])).toEqual({
+    expect(await jsonOf(fetchMock.requests()[0])).toEqual({
       notification: { fulfilments: [] },
       actor: authenticatedActor
     })
@@ -423,7 +450,7 @@ describe('backend requests carry the authenticated actor', () => {
   it.each([
     [
       'amend',
-      (request, h) => amendJourney(request, h, backendJourneyId),
+      (request, h) => amendJourney(request, h, { journeyId: backendJourneyId }),
       `${notificationsUrl}/${backendJourneyId}/amend`
     ],
     [
@@ -451,7 +478,7 @@ describe('backend requests carry the authenticated actor', () => {
         recordingH()
       )
 
-      const lastRequest = fetchMocker.requests().at(-1)
+      const lastRequest = fetchMock.requests().at(-1)
       expect(lastRequest.url).toBe(expectedUrl)
       expect(await jsonOf(lastRequest)).toEqual(authenticatedActor)
     }
@@ -462,13 +489,13 @@ describe('#replaceJourneyFulfilment', () => {
   beforeEach(() => {
     configureRecords(SET_ID, recordsReal)
     configureSession(SET_ID, sessionStub)
-    fetchMocker.resetMocks()
+    fetchMock.resetMocks()
   })
 
   it('Should send the concurrencyToken the first save returned on a second save in the same request', async () => {
     const first = assembleFulfilments({ scalarField: VALUE_ONE })
     const second = assembleFulfilments({ scalarField: VALUE_TWO })
-    fetchMocker.mockResponses(
+    fetchMock.mockResponses(
       [backendNotification(), { status: 200 }],
       [
         backendNotification({
@@ -493,7 +520,7 @@ describe('#replaceJourneyFulfilment', () => {
     await replaceJourneyFulfilment(request, backendJourneyId, first)
     await replaceJourneyFulfilment(request, backendJourneyId, second)
 
-    const puts = fetchMocker.requests().filter(({ method }) => method === 'PUT')
+    const puts = fetchMock.requests().filter(({ method }) => method === 'PUT')
     const tokensSent = await Promise.all(
       puts.map(async (put) => (await jsonOf(put)).notification.concurrencyToken)
     )

@@ -166,7 +166,11 @@ service. It runs every Monday morning, and anyone can run it by hand with
 5. It opens a pull request with a summary of what came in.
 
 A person reviews and merges every weekly update pull request. Nothing merges
-itself.
+itself. It is always merged with **Create a merge commit**, never **Squash
+and merge**. A squash keeps the files but forgets that the real service's
+`main` was merged, so the next weekly update tries to merge everything since
+the update before again and clashes in dozens of files. If that has happened,
+the weekly update stops and says which commit to record as merged, and how.
 
 So a change you make to a real-service file is not lost straight away. It
 survives until the real team changes the same lines. Then the merge cannot

@@ -4,7 +4,7 @@ import {
   driveHandler,
   expectNoRefusalLogged,
   postHandlerOf,
-  unavailableBackendError
+  loggedBackendRefusal
 } from '../../../../../../engine/test-support.js'
 import { hubPath, pagePath } from '../../../../../../shared/paths.js'
 import { withTrail } from '../../../../../../shared/kit.js'
@@ -351,7 +351,12 @@ describe('POST origin — the per-category narrowing', () => {
     expect(result.after.countryOfOrigin).toBe(CANARY_ISLANDS)
   })
 
-  it('Should refuse a territory whose country a constraint leaves out', async () => {
+  it('Should refuse a territory whose country a constraint leaves out', async ({
+    skip
+  }) => {
+    skip(
+      'MDM no longer serves France’s territories, and every territory it serves belongs to Portugal or Spain, which every origin constraint allows, so none can be refused'
+    )
     const result = await driveHandler(post, {
       seed: consignmentOf(POTATOES, WARE_POTATO_LINE),
       payload: { countryOfOrigin: MARTINIQUE }
@@ -433,7 +438,7 @@ describe('POST origin — save failures', () => {
   useStubbedHighRiskPlantsJourney()
 
   it('Should re-render a backend request failure at 500 with the banner and the value', async () => {
-    const failure = unavailableBackendError('save answers')
+    const failure = loggedBackendRefusal('save answers')
 
     const result = await driveHandler(post, {
       saveFailure: failure,
