@@ -169,7 +169,8 @@ describe('the high-risk plants service map', () => {
       scopeCompleteness: []
     })
     expect(graph.outsideTheFlow.map((page) => page.title)).toEqual([
-      'Cancel this amendment?',
+      'Amend notification',
+      'Are you sure you want to cancel this amendment?',
       'Edit address details',
       'Edit address details',
       'Delete this notification?',

@@ -56,6 +56,14 @@ describe('copyReferencesIn', () => {
     ).toEqual([])
   })
 
+  it('Should ignore a property named copy on another object, such as viewHeader.actions.copy.text', () => {
+    expect(
+      copyReferencesIn(
+        '{{ viewHeader.actions.copy.text }} {{ copy.pageTitle }}'
+      )
+    ).toEqual(['pageTitle'])
+  })
+
   it('Should ignore a file name that ends in copy, such as an included held-copy.njk', () => {
     expect(
       copyReferencesIn(

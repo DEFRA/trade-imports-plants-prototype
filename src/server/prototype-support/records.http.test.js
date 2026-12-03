@@ -34,7 +34,7 @@ const releaseRoutes = [
     handler: async (request, h) => {
       const journey = await startJourney(request, h)
       if (request.query.submit === 'yes') {
-        await records.finalise(journey.journeyId)
+        await records.submit(journey.journeyId)
       }
       return h.response({ journeyId: journey.journeyId })
     }

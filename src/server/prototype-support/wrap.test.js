@@ -61,7 +61,7 @@ const upstreamRecords = () => ({
   has: vi.fn(async () => true),
   create: vi.fn(async () => ({ journeyId: 'GBN-NEW' })),
   replaceFulfilment: vi.fn(async () => ({})),
-  finalise: vi.fn(async () => ({})),
+  submit: vi.fn(async () => ({})),
   amend: vi.fn(async () => ({})),
   cancelAmend: vi.fn(async () => ({})),
   copy: vi.fn(async () => ({})),

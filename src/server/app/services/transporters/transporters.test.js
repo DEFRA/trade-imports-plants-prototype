@@ -299,7 +299,7 @@ describe('the proposed client, against a transporters API', () => {
       `${SERVICE_URL}${TRANSPORTERS_PATH}/${COPPERFIELD}`
     )
     await expect(service.getTransporter(ORG, COPPERFIELD)).rejects.toThrow(
-      'Failed to get transporter: 503 Service Unavailable'
+      'plants-backend refused to get transporter: 503 Service Unavailable'
     )
   })
 

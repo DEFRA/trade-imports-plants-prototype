@@ -4,9 +4,11 @@ import {
   allChecksPassed,
   arrivedServices,
   buildSummary,
+  MERGE_METHOD_LINE,
   NEEDS_PERSON_LABEL,
   pullRequestDecision,
-  serviceArrivedLine
+  serviceArrivedLine,
+  staleBaseSummary
 } from './summary.js'
 
 describe('buildSummary', () => {
@@ -22,6 +24,22 @@ describe('buildSummary', () => {
 
     expect(text).toContain('already merged')
     expect(text).not.toContain('## Checks')
+    expect(text).not.toContain(MERGE_METHOD_LINE)
+  })
+
+  test('Should tell the reviewer to merge a sync with a merge commit, never a squash', () => {
+    const text = buildSummary({
+      branch: 'sync/upstream-2026-12-07',
+      mergedCommits: [],
+      appliedRules: [],
+      conflictedPaths: [],
+      checks: [],
+      merged: false
+    })
+
+    expect(text).toContain(
+      '**Merge this pull request with "Create a merge commit", never "Squash and merge".**'
+    )
   })
 
   test('lists merged commits, applied rules, conflicts and checks', () => {
@@ -138,5 +156,31 @@ describe('pullRequestDecision', () => {
         checks: [{ passed: true }, { passed: false }]
       })
     ).toEqual({ draft: true, label: NEEDS_PERSON_LABEL })
+  })
+})
+
+describe('staleBaseSummary', () => {
+  const found = {
+    base: '2466185fb95e71abb496cc7cc69bffc79d929027',
+    commit: {
+      hash: '713e2dd6141772781736c00c02874d21effd2892',
+      subject: 'fix: search the address picker by country'
+    }
+  }
+
+  test('Should name the commit main holds and the merge base git still has', () => {
+    const text = staleBaseSummary(found)
+
+    expect(text).toContain('# Upstream sync refused')
+    expect(text).toContain(
+      'main already holds upstream `713e2dd` (fix: search the address picker by country)'
+    )
+    expect(text).toContain('merge base with upstream/main is still `2466185`')
+  })
+
+  test('Should give the command that records the commit as merged, by its full hash', () => {
+    expect(staleBaseSummary(found)).toContain(
+      'git merge -s ours 713e2dd6141772781736c00c02874d21effd2892 -m "chore: record upstream 713e2dd as merged"'
+    )
   })
 })

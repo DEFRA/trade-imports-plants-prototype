@@ -3,7 +3,7 @@ import {
   AMEND,
   SUBMITTED
 } from '../../../../../engine/persistence/records.js'
-import { copiesBySourceAndKey, journeys } from '../store/state.js'
+import { journeys } from '../store/state.js'
 import { mintReferenceNumber } from '../reference-number.js'
 import { marshal } from '../marshal/document.js'
 
@@ -19,13 +19,7 @@ export const create = async () => {
   return structuredClone(marshal(document))
 }
 
-export const copy = async (journeyId, idempotencyKey) => {
-  const dedupeKey = `${journeyId}\u0000${idempotencyKey}`
-  const existingCopyId = copiesBySourceAndKey().get(dedupeKey)
-  if (existingCopyId) {
-    return structuredClone(marshal(journeys().get(existingCopyId)))
-  }
-
+export const copy = async (journeyId) => {
   const source = journeys().get(journeyId)
   if (!source) {
     throw new Error(`Unknown journey "${journeyId}"`)
@@ -46,6 +40,5 @@ export const copy = async (journeyId, idempotencyKey) => {
     fulfilment: structuredClone(source.fulfilment)
   }
   journeys().set(document.id, document)
-  copiesBySourceAndKey().set(dedupeKey, document.id)
   return structuredClone(marshal(document))
 }

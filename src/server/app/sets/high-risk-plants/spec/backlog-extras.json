@@ -506,30 +506,6 @@
       }
     },
     {
-      "key": "delete-notification-page",
-      "type": "chore",
-      "repo": null,
-      "title": "Copy the delete-notification confirmation page from animals",
-      "detail": "Feature delete-notification at /notifications/{journeyId}/delete — an action-slug controller, not a dispatch page (no page.js; the entry guard skips the slug). Copy from animals delete-notification: title Delete this notification? (cy machine-draft: Dileu'r hysbysiad hwn?), bare caption, body This cannot be undone. (Ni ellir dadwneud hyn.), buttons Yes, delete notification (POST, govuk-button--warning; Iawn, dileu'r hysbysiad) | No, return to dashboard (link; Na, dychwelyd i'r dangosfwrdd), back link dashboard. POST soft-deletes DRAFT, SUBMITTED or AMEND via engine softDeleteJourney then redirects to /?deleted=1 (banner from sharedCopy.notificationActions.delete); any other status redirects to the dashboard. copy.en.js / copy.cy.js / copy.test.js, controller.test.js, a fit spec with axe (initial + confirm). Evidence: live-animals notification-actions, deleteNotification (delete-notification/controller.js:20-22); skeleton actionSlugsReserved; ruled c-030.",
-      "milestone": null,
-      "gate": null,
-      "anchor": {
-        "before": "key:e2e-start-section"
-      }
-    },
-    {
-      "key": "cancel-amend-page",
-      "type": "chore",
-      "repo": null,
-      "title": "Copy the cancel-amend confirmation page from animals",
-      "detail": "Feature cancel-amend at /notifications/{journeyId}/cancel-amend — an action-slug controller, not a dispatch page (entry guard skips the slug). Copy from animals cancel-amend: title Cancel this amendment? (cy machine-draft: Canslo’r diwygiad hwn?), bare caption, body Your changes since you started amending will be discarded and the submitted version restored. (Bydd eich newidiadau ers i chi ddechrau diwygio yn cael eu dileu a bydd y fersiwn a gyflwynwyd yn cael ei hadfer.), buttons Yes, cancel amendment (POST; Iawn, canslo’r diwygiad) | No, return to notification (link to notification-view; Na, dychwelyd i’r hysbysiad). POST calls engine cancelAmendJourney (backend restores the submitted baseline and keeps the original submittedAt; stub restores its snapshot) and redirects to notification-view?cancelled=1; a non-AMEND journey redirects to notification-view when SUBMITTED, else to the dashboard. Copy triple, controller.test.js, a fit spec with axe. Evidence: live-animals notification-actions, cancelAmend (cancel-amend/controller.js); stub/lifecycle/transition.js cancelAmend; NotificationService.cancelAmendNotification; ruled c-030.",
-      "milestone": null,
-      "gate": null,
-      "anchor": {
-        "before": "key:e2e-review-section"
-      }
-    },
-    {
       "key": "unauthorised-view-copy-and-stack-check",
       "type": "chore",
       "repo": null,

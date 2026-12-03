@@ -10,6 +10,7 @@ import { commoditiesPage as page } from '../page.js'
 import { copy as en } from '../copy/copy.en.js'
 import { copy as cy } from '../copy/copy.cy.js'
 import { entryIndexOf } from '../entry-index.js'
+import { linesOf } from '../lines.js'
 import { detailsHref, listHref } from '../links.js'
 import { commodityTableRows } from './table-rows.js'
 import { CATEGORY, GENUS, LINES, POTATO_VARIETY, QUANTITY } from '../fields.js'
@@ -80,7 +81,7 @@ const pageState = async (request, h) => {
     backLink: kit.trailBackLink(request),
     scope,
     commodityType: answers.commodityType,
-    lines: state.collectionView(answers, [LINES], evaluation),
+    lines: linesOf(answers, evaluation),
     removedCount: removedCountOf(request.query.removed)
   }
 }

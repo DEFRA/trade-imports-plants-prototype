@@ -1,9 +1,9 @@
-import { collectionView } from '../../../../../../../engine/index.js'
 import { copyFor } from '../../../../../../../shared/copy.js'
 import * as countries from '../../../../../../../services/countries/index.js'
 import * as ports from '../../../../../../../services/ports/index.js'
 import { lineFieldsFor } from '../../../../../services/commodities/index.js'
 import { detailsPath } from '../../commodities/links.js'
+import { linesOf } from '../../commodities/lines.js'
 import { addressParts } from '../../address-book-picker/address-lines.js'
 import { copy as en } from '../copy/copy.en.js'
 import { copy as cy } from '../copy/copy.cy.js'
@@ -136,36 +136,31 @@ const commodityCards = ({
   changeLinkTrail,
   readOnly
 }) =>
-  collectionView(answers, ['commodityLines'], evaluation).map(
-    ({ index, entry }) => {
-      const title = `${copy.cards.commodity} ${index + 1}`
-      const actions = changeAction(
-        { journeyId, changeLinkTrail },
-        'commodityLines',
-        title
-      )
-      actions.items[0].href = withTrail(
-        detailsPath(journeyId, index),
-        changeLinkTrail
-      )
-      return {
-        title,
-        ...editableActions({ readOnly, actions }),
-        rows: [
+  linesOf(answers, evaluation).map(({ index, entry }) => {
+    const title = `${copy.cards.commodity} ${index + 1}`
+    const actions = changeAction(
+      { journeyId, changeLinkTrail },
+      'commodityLines',
+      title
+    )
+    actions.items[0].href = withTrail(
+      detailsPath(journeyId, index),
+      changeLinkTrail
+    )
+    return {
+      title,
+      ...editableActions({ readOnly, actions }),
+      rows: [
+        readOnlyRow(copy.labels.category, copy.categoryLabels[entry.category]),
+        ...lineFieldsFor(entry.category).map((field) =>
           readOnlyRow(
-            copy.labels.category,
-            copy.categoryLabels[entry.category]
-          ),
-          ...lineFieldsFor(entry.category).map((field) =>
-            readOnlyRow(
-              copy.labels[field],
-              field === 'genus' ? copy.genusLabels[entry[field]] : entry[field]
-            )
+            copy.labels[field],
+            field === 'genus' ? copy.genusLabels[entry[field]] : entry[field]
           )
-        ]
-      }
+        )
+      ]
     }
-  )
+  })
 
 const sectionContext = async (
   { journey, answers, scope, evaluation },

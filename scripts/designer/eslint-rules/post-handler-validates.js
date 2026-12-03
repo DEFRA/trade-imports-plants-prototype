@@ -12,9 +12,10 @@
  * validation to a helper it calls should call that helper `validate(...)`,
  * or name the check inline.
  *
- * A handler that never reads `request.payload` posts no answer to validate
- * (a delete or cancel confirmation, a "start a new notification" button), so
- * it is not checked.
+ * A handler that never reads `request.payload`, or reads only its hidden
+ * `concurrencyToken`, posts no answer to validate (a delete or cancel
+ * confirmation, a "start a new notification" or "copy" button), so it is not
+ * checked.
  */
 const POST = 'POST'
 
@@ -70,8 +71,12 @@ const collectNamedFunctions = (program) => {
 const callsValidate = (functionNode, sourceCode) =>
   /\bvalidate\s*\(/.test(sourceCode.getText(functionNode))
 
-const readsPayload = (functionNode, sourceCode) =>
-  /\bpayload\b/.test(sourceCode.getText(functionNode))
+const CONCURRENCY_TOKEN_READ = /\bpayload\??\.concurrencyToken\b/g
+
+const readsAnswers = (functionNode, sourceCode) =>
+  /\bpayload\b/.test(
+    sourceCode.getText(functionNode).replaceAll(CONCURRENCY_TOKEN_READ, '')
+  )
 
 export const postHandlerValidates = {
   meta: {
@@ -115,7 +120,7 @@ export const postHandlerValidates = {
           return
         }
         if (
-          readsPayload(handlerFunction, sourceCode) &&
+          readsAnswers(handlerFunction, sourceCode) &&
           !callsValidate(handlerFunction, sourceCode)
         ) {
           context.report({
