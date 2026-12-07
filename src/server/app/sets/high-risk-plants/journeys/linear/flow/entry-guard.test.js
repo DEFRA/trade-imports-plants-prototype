@@ -13,7 +13,11 @@ import { configureRecords } from '../../../../../engine/persistence/records.js'
 import { configureSession } from '../../../../../engine/persistence/session.js'
 import { records as recordsStub } from '../../../../../services/persistence/records/stub/index.js'
 import { session as sessionStub } from '../../../../../services/persistence/session/stub.js'
-import { journeyRequest, stubH } from '../../../../../engine/test-support.js'
+import {
+  ecsLine,
+  journeyRequest,
+  stubH
+} from '../../../../../engine/test-support.js'
 import { installHighRiskPlantsJourney } from '../test-support.js'
 import { SESSION_COOKIE_NAMES } from '../config.js'
 import { useInsFrontendBaseUrl } from '../../../../../../common/test-helpers/use-ins-frontend-base-url.js'
@@ -25,6 +29,8 @@ import {
   guardedJourneyPath,
   hasCommittedNotificationAnswers
 } from './entry-guard.js'
+import { createLogger } from '../../../../../../common/helpers/logging/logger.js'
+import { recordEcsLogLines } from '../../../../../../common/test-helpers/ecs-log-lines.js'
 import { recordEmfDocuments } from '../../../../../../common/test-helpers/emf-documents.js'
 
 const ENTRY_SLUG = commodityTypePage.slug
@@ -96,6 +102,7 @@ describe('#hasCommittedNotificationAnswers', () => {
 })
 
 describe('#entryGuardTarget', () => {
+  const ecsLog = recordEcsLogLines()
   beforeAll(() => {
     configureRecords(SET_ID, recordsStub)
     configureSession(SET_ID, sessionStub, SESSION_COOKIE_NAMES)
@@ -166,18 +173,21 @@ describe('#entryGuardTarget', () => {
     }
   )
 
-  it('Should log the redirect once with the journey and the requested path', async () => {
+  it('Should write the redirect as one whole ECS line with the journey id as event.reference', async () => {
     const journeyId = await freshJourney()
-    const request = journeyRequest(journeyId, { path: hubPath(journeyId) })
+    const request = journeyRequest(journeyId, {
+      path: hubPath(journeyId),
+      logger: createLogger()
+    })
 
     await entryGuardTarget(request, stubH(request))
 
-    expect(request.logger.entries).toEqual([
-      {
+    expect(ecsLog.linesAtLevel('info')).toEqual([
+      ecsLine({
         level: 'info',
-        fields: { journeyId, path: hubPath(journeyId) },
+        fields: { event: { reference: journeyId } },
         message: 'No answer entered, sent to the first page'
-      }
+      })
     ])
   })
 

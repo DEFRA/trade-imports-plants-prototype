@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  ecsLine,
   expectOneLogged,
   journeyRequest,
   trailRequestOf
 } from '../engine/test-support.js'
 import { dashboardPath, hubPath, pagePath } from './paths.js'
+import { createLogger } from '../../common/helpers/logging/logger.js'
+import { recordEcsLogLines } from '../../common/test-helpers/ecs-log-lines.js'
 import {
   carryTrail,
   LONGEST_TRAIL,
@@ -18,9 +21,9 @@ import {
 } from './trail.js'
 
 const HREF = '/n/j-1/a'
-const SCALARS_ROUTE_PATH = '/notifications/{journeyId}/scalars'
 const REFUSED_RETURN = '//evil.example'
 const OVERVIEW_THEN_SCALARS = 'overview,scalars'
+const UNKNOWN_PLACE = 'not-a-place'
 const UNRECOGNISED_TRAIL_MESSAGE = 'Trail not recognised, trail dropped'
 
 describe('the trail of places the trader came from', () => {
@@ -96,11 +99,8 @@ describe('the trail of places the trader came from', () => {
       expect(carryTrail(request, HREF)).toBe(HREF)
       expectOneLogged(request.logger, {
         level: 'warn',
-        fields: expect.objectContaining({
-          journeyId: 'j-1',
-          trail: 'https://elsewhere.test'
-        }),
-        message: UNRECOGNISED_TRAIL_MESSAGE
+        fields: { event: { reference: 'j-1' } },
+        message: `${UNRECOGNISED_TRAIL_MESSAGE} for trail https://elsewhere.test`
       })
     })
   })
@@ -144,32 +144,60 @@ describe('the trail of places the trader came from', () => {
     })
 
     it.each([
-      ['an unknown place', 'not-a-place'],
-      ['an absolute URL', 'https://elsewhere.test/x'],
-      ['an unknown place beneath a known one', 'not-a-place,scalars'],
-      ['an empty trail', '']
+      [
+        'an unknown place',
+        UNKNOWN_PLACE,
+        'Trail not recognised, trail dropped for trail not-a-place, fallback /fallback'
+      ],
+      [
+        'an absolute URL',
+        'https://elsewhere.test/x',
+        'Trail not recognised, trail dropped for trail https://elsewhere.test/x, fallback /fallback'
+      ],
+      [
+        'an unknown place beneath a known one',
+        'not-a-place,scalars',
+        'Trail not recognised, trail dropped for trail not-a-place,scalars, fallback /fallback'
+      ],
+      [
+        'an empty trail',
+        '',
+        'Trail not recognised, trail dropped for fallback /fallback'
+      ]
     ])(
       'Should go to the fallback and log once for %s',
-      (_description, trail) => {
-        const request = trailRequest(trail, {
-          route: { path: SCALARS_ROUTE_PATH }
-        })
+      (_description, trail, message) => {
+        const request = trailRequest(trail)
 
         expect(trailBackLink(request, { fallback: '/fallback' })).toBe(
           '/fallback'
         )
         expectOneLogged(request.logger, {
           level: 'warn',
-          fields: {
-            journeyId: 'j-1',
-            route: SCALARS_ROUTE_PATH,
-            trail,
-            fallback: '/fallback'
-          },
-          message: UNRECOGNISED_TRAIL_MESSAGE
+          fields: { event: { reference: 'j-1' } },
+          message
         })
       }
     )
+
+    describe('through the service logger', () => {
+      const ecsLog = recordEcsLogLines()
+
+      it('Should write the whole ECS line for a trail the journey does not have', () => {
+        const request = trailRequest(UNKNOWN_PLACE, { logger: createLogger() })
+
+        trailBackLink(request, { fallback: '/fallback' })
+
+        expect(ecsLog.linesAtLevel('warn')).toEqual([
+          ecsLine({
+            level: 'warn',
+            fields: { event: { reference: 'j-1' } },
+            message:
+              'Trail not recognised, trail dropped for trail not-a-place, fallback /fallback'
+          })
+        ])
+      })
+    })
 
     it('Should go to the fallback for a trail given more than once', () => {
       expect(
@@ -202,11 +230,7 @@ describe('#withReturnMarker — the return marker on an href', () => {
 describe('#readReturnMarker — the page a request says it came from', () => {
   const allowedSlugs = ['applicant', 'notification-view']
   const REFUSED_MARKER_MESSAGE = 'Return marker not recognised, marker dropped'
-  const markerRequest = (query) =>
-    journeyRequest('j-1', {
-      query,
-      route: { path: SCALARS_ROUTE_PATH }
-    })
+  const markerRequest = (query) => journeyRequest('j-1', { query })
 
   it('Should be empty and log nothing when the request carries no marker', () => {
     const request = markerRequest({})
@@ -231,12 +255,8 @@ describe('#readReturnMarker — the page a request says it came from', () => {
     expect(readReturnMarker(request, allowedSlugs)).toEqual({})
     expectOneLogged(request.logger, {
       level: 'warn',
-      fields: {
-        journeyId: 'j-1',
-        route: SCALARS_ROUTE_PATH,
-        received: REFUSED_RETURN
-      },
-      message: REFUSED_MARKER_MESSAGE
+      fields: { event: { reference: 'j-1' } },
+      message: `${REFUSED_MARKER_MESSAGE} for received ${REFUSED_RETURN}`
     })
   })
 
@@ -254,12 +274,14 @@ describe('#readReturnMarker — the page a request says it came from', () => {
 
     readReturnMarker(request, allowedSlugs)
 
-    expect(request.logger.entries[0].fields.received).toBe('x'.repeat(200))
+    expect(request.logger.entries[0].message).toBe(
+      `${REFUSED_MARKER_MESSAGE} for received ${'x'.repeat(200)}`
+    )
   })
 
   it('Should log an unrecognised trail and a refused marker on one request once each', () => {
     const request = markerRequest({
-      from: 'not-a-place',
+      from: UNKNOWN_PLACE,
       return: REFUSED_RETURN
     })
 
@@ -267,8 +289,8 @@ describe('#readReturnMarker — the page a request says it came from', () => {
     readReturnMarker(request, allowedSlugs)
 
     expect(request.logger.entries.map(({ message }) => message)).toEqual([
-      UNRECOGNISED_TRAIL_MESSAGE,
-      REFUSED_MARKER_MESSAGE
+      `${UNRECOGNISED_TRAIL_MESSAGE} for trail ${UNKNOWN_PLACE}`,
+      `${REFUSED_MARKER_MESSAGE} for received ${REFUSED_RETURN}`
     ])
   })
 })

@@ -9,13 +9,28 @@ import {
   EMF_TEST_NAMESPACE,
   recordEmfDocuments
 } from '../../test-helpers/emf-documents.js'
-import { recordEcsLogLines } from '../../test-helpers/ecs-log-lines.js'
+import {
+  ECS_PLATFORM_FIELDS,
+  recordEcsLogLines
+} from '../../test-helpers/ecs-log-lines.js'
 
 describe('publish metrics', () => {
   const ecsLog = recordEcsLogLines()
   const emf = recordEmfDocuments()
 
-  test('counting an event publishes a count of 1 with exactly the dimensions given', async () => {
+  const failEveryFlush = () => {
+    const metricsLogger = {
+      setNamespace: vi.fn(() => metricsLogger),
+      putMetric: vi.fn(() => metricsLogger),
+      flush: vi.fn().mockRejectedValue(new Error('agent unavailable'))
+    }
+    const getMetricsLogger = vi
+      .spyOn(Metrics.prototype, 'getMetricsLogger')
+      .mockReturnValue(metricsLogger)
+    onTestFinished(() => getMetricsLogger.mockRestore())
+  }
+
+  test('Should publish a count of 1 with exactly the dimensions given when an event is counted', async () => {
     countEventInBackground('journey.validation.failure', { page: 'origin' })
 
     const document = await emf.onlyDocument()
@@ -29,7 +44,7 @@ describe('publish metrics', () => {
     expect(document['journey.validation.failure']).toBe(1)
   })
 
-  test('counting an event with frozen dimensions publishes it', async () => {
+  test('Should publish an event counted with frozen dimensions', async () => {
     countEventInBackground(
       'external.dependency.error',
       Object.freeze({ dependency: 'redis' })
@@ -38,7 +53,7 @@ describe('publish metrics', () => {
     expect((await emf.onlyDocument()).dependency).toBe('redis')
   })
 
-  test('counting an event with no dimensions publishes it under the empty dimension set', async () => {
+  test('Should publish an event counted with no dimensions under the empty dimension set', async () => {
     countEventInBackground('journey.started')
 
     const document = await emf.onlyDocument()
@@ -46,16 +61,8 @@ describe('publish metrics', () => {
     expect(document['journey.started']).toBe(1)
   })
 
-  test('a document that cannot be written is logged at warn with the error, its dimensions and the metric names', async () => {
-    const metricsLogger = {
-      setNamespace: vi.fn(() => metricsLogger),
-      putMetric: vi.fn(() => metricsLogger),
-      flush: vi.fn().mockRejectedValue(new Error('agent unavailable'))
-    }
-    const getMetricsLogger = vi
-      .spyOn(Metrics.prototype, 'getMetricsLogger')
-      .mockReturnValue(metricsLogger)
-    onTestFinished(() => getMetricsLogger.mockRestore())
+  test('Should log a document that cannot be written at warn with the error, and its metric names and dimensions in the message', async () => {
+    failEveryFlush()
 
     publishMetricsInBackground(
       { dependency: 'address-book', operation: 'list-addresses' },
@@ -66,17 +73,29 @@ describe('publish metrics', () => {
     )
 
     await vi.waitFor(() => expect(ecsLog.lines()).toHaveLength(1))
-    const [line] = ecsLog.lines()
-    expect(line['log.level']).toBe('warn')
-    expect(line.message).toBe('Could not publish metrics')
-    expect(line.dimensions).toEqual({
-      dependency: 'address-book',
-      operation: 'list-addresses'
-    })
-    expect(line.metrics).toEqual([
-      'external.call.duration',
-      'external.call.failure'
+    expect(ecsLog.lines()).toEqual([
+      {
+        ...ECS_PLATFORM_FIELDS,
+        'log.level': 'warn',
+        message:
+          'Could not publish metrics external.call.duration, external.call.failure for dependency address-book, operation list-addresses',
+        error: {
+          type: 'Error',
+          message: 'agent unavailable',
+          stack_trace: expect.stringMatching(/^Error: agent unavailable\n/)
+        }
+      }
     ])
-    expect(line.error.message).toBe('agent unavailable')
+  })
+
+  test('Should log a document with no dimensions that cannot be written with a message that has no trailing for', async () => {
+    failEveryFlush()
+
+    countEventInBackground('journey.started')
+
+    await vi.waitFor(() => expect(ecsLog.lines()).toHaveLength(1))
+    expect(ecsLog.lines()[0].message).toBe(
+      'Could not publish metrics journey.started'
+    )
   })
 })

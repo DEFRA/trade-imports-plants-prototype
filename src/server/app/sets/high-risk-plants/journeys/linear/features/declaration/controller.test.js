@@ -6,7 +6,7 @@ import { configureRecords } from '../../../../../../engine/persistence/records.j
 import { records as recordsStub } from '../../../../../../services/persistence/records/stub/index.js'
 import { records as realRecords } from '../../../../../../services/persistence/records/real/index.js'
 import {
-  expectOneLogged,
+  ecsLine,
   expectNoRefusalLogged,
   fetchMock,
   journeyRequest,
@@ -19,6 +19,8 @@ import {
 } from '../../test-support.js'
 import { lateNotificationIndicator } from '../../../../obligations/index.js'
 import { SYSTEM_POPULATED } from '../../../../../../bridge/obligation-source.js'
+import { createLogger } from '../../../../../../../common/helpers/logging/logger.js'
+import { recordEcsLogLines } from '../../../../../../../common/test-helpers/ecs-log-lines.js'
 import { copy } from './copy/copy.en.js'
 import { DECLARATION_REFUSAL, routes, meta } from './controller.js'
 
@@ -38,6 +40,7 @@ const setup = async (seed = COMPLETE_NOTIFICATION) => {
 }
 
 describe('declaration', () => {
+  const ecsLog = recordEcsLogLines()
   useStubbedHighRiskPlantsJourney()
   resetMocksAndConfigAfterTests()
 
@@ -132,20 +135,22 @@ describe('declaration', () => {
 
   it('Should return an incomplete submission to check answers and log the refusal', async () => {
     const { request, h, id } = await setup({ commodityType: 'potatoes' })
+    request.logger = createLogger()
     request.payload = { declaration: 'confirmed' }
     expect(await post(request, h)).toEqual({
       redirect: `${SET_BASE}/notifications/${id}/notification-view`
     })
-    expect((await store.get(id)).status).toBe(state.DRAFT)
-    expectOneLogged(request.logger, {
-      level: 'info',
-      fields: {
-        journeyId: id,
-        refusal: DECLARATION_REFUSAL.review,
-        concurrencyToken: expect.any(Number)
-      },
-      message: 'Declaration refused'
-    })
+    const { status, concurrencyToken } = await store.get(id)
+    expect(status).toBe(state.DRAFT)
+    expect(ecsLog.linesAtLevel('info')).toEqual([
+      ecsLine({
+        level: 'info',
+        message: `Declaration refused for concurrencyToken ${concurrencyToken}`,
+        fields: {
+          event: { reference: id, reason: DECLARATION_REFUSAL.review }
+        }
+      })
+    ])
   })
 
   it('Should send a copied address that breaks the address-book rules back to check answers, unsubmitted', async () => {
