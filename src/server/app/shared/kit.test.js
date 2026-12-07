@@ -7,7 +7,9 @@ import {
 } from '../../../../test/fixtures/index.js'
 import { AMEND, DRAFT } from '../engine/index.js'
 import {
-  expectOneLogged,
+  ecsLine,
+  refusalLogged,
+  saveFallbackLogged,
   expectOneRefusalLogged,
   expectOneSaveFallbackLogged,
   journeyRequest,
@@ -21,9 +23,7 @@ import {
   hubExitTarget,
   logRefusal,
   pageRoutes,
-  REFUSAL_LOG_MESSAGE,
-  recoverableSave,
-  SAVE_FALLBACK_LOG_MESSAGE
+  recoverableSave
 } from './kit.js'
 import { BackendRequestError } from '../services/persistence/records/errors.js'
 import { records } from '../services/persistence/records/real/index.js'
@@ -142,9 +142,11 @@ describe('#pageRoutes — a save refused as stale', () => {
     { slug: 'origin' },
     { get: () => null, post: staleSave }
   ).find((route) => route.method === 'POST')
+  const ecsLog = recordEcsLogLines()
 
   it('Should log the journey id and posted token, then redirect back to the page with staleAction', async () => {
     const request = journeyRequest('journey-1', {
+      logger: createLogger(),
       payload: { concurrencyToken: '3' },
       path: '/notifications/journey-1/origin',
       url: new URL(
@@ -158,13 +160,15 @@ describe('#pageRoutes — a save refused as stale', () => {
       redirect:
         '/notifications/journey-1/origin?from=notification-view&staleAction=1'
     })
-    expect(request.logger.entries).toEqual([
-      {
+    expect(ecsLog.lines()).toEqual([
+      ecsLine({
         level: 'info',
-        fields: { journeyId: 'journey-1', postedConcurrencyToken: '3' },
+        fields: {
+          event: { reference: 'journey-1', reason: 'stale-concurrency-token' }
+        },
         message:
-          'Save refused: the notification changed since the page was shown'
-      }
+          'Save refused: the notification changed since the page was shown for postedConcurrencyToken 3'
+      })
     ])
   })
 })
@@ -222,10 +226,9 @@ describe('#recoverableSave', () => {
     )
 
     expect(outcome).toEqual({ failure: fallbackResponse })
-    expectOneLogged(request.logger, {
-      level: 'warn',
-      message: SAVE_FALLBACK_LOG_MESSAGE,
-      fields: { journeyId: 'journey-1', err: failure }
+    expectOneSaveFallbackLogged(request.logger, {
+      journeyId: 'journey-1',
+      err: failure
     })
   })
 
@@ -285,15 +288,8 @@ describe('#recoverableSave', () => {
           stack_trace: expect.stringMatching(/^BackendRequestError: /)
         })
       }),
-      expect.objectContaining({
-        'log.level': 'warn',
-        message: SAVE_FALLBACK_LOG_MESSAGE,
-        journeyId: 'journey-1'
-      })
+      ecsLine(saveFallbackLogged({ journeyId: 'journey-1' }))
     ])
-    expect(
-      ecsLog.linesWithMessage(SAVE_FALLBACK_LOG_MESSAGE)[0]
-    ).not.toHaveProperty('error')
   })
 
   it('Should rethrow a stale concurrency token without logging it', async () => {
@@ -330,6 +326,20 @@ describe('#recoverableSave', () => {
 })
 
 describe('#logRefusal', () => {
+  const ecsLog = recordEcsLogLines()
+
+  it('Should write the whole ECS line through the service logger', () => {
+    const request = journeyRequest('journey-1', { logger: createLogger() })
+
+    logRefusal(request, { fieldErrors: { postcode: 'Enter a postcode' } })
+
+    expect(ecsLog.lines()).toEqual([
+      ecsLine(
+        refusalLogged({ journeyId: 'journey-1', errorCodes: ['postcode'] })
+      )
+    ])
+  })
+
   it('Should log one line with the journey id and the field keys, never the messages', () => {
     const request = journeyRequest('journey-1')
 
@@ -340,10 +350,9 @@ describe('#logRefusal', () => {
       }
     })
 
-    expectOneLogged(request.logger, {
-      level: 'info',
-      fields: { journeyId: 'journey-1', errorCodes: ['postcode', 'email'] },
-      message: REFUSAL_LOG_MESSAGE
+    expectOneRefusalLogged(request.logger, {
+      journeyId: 'journey-1',
+      errorCodes: ['postcode', 'email']
     })
   })
 

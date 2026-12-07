@@ -120,11 +120,12 @@ describe('cancel amendment routes', () => {
     expectOneLogged(request.logger, {
       level: 'info',
       fields: {
-        journeyId: submitted.journeyId,
-        status: SUBMITTED,
-        refusal: CANCEL_AMEND_REFUSAL.notInAmend
+        event: {
+          reference: submitted.journeyId,
+          reason: CANCEL_AMEND_REFUSAL.notInAmend
+        }
       },
-      message: CANCEL_AMEND_REFUSED_MESSAGE
+      message: `${CANCEL_AMEND_REFUSED_MESSAGE} for status ${SUBMITTED}`
     })
   })
 
@@ -137,16 +138,18 @@ describe('cancel amendment routes', () => {
     expect(postResponse).toEqual({ redirect: SET_BASE })
     expect(getRequest.state[knownJourneysCookie()]).toEqual([])
     expect(postRequest.state[knownJourneysCookie()]).toEqual([])
-    expectOneLogged(getRequest.logger, {
+    const notInSessionLogged = {
       level: 'info',
-      fields: { journeyId, refusal: CANCEL_AMEND_REFUSAL.notInSession },
+      fields: {
+        event: {
+          reference: journeyId,
+          reason: CANCEL_AMEND_REFUSAL.notInSession
+        }
+      },
       message: CANCEL_AMEND_REFUSED_MESSAGE
-    })
-    expectOneLogged(postRequest.logger, {
-      level: 'info',
-      fields: { journeyId, refusal: CANCEL_AMEND_REFUSAL.notInSession },
-      message: CANCEL_AMEND_REFUSED_MESSAGE
-    })
+    }
+    expectOneLogged(getRequest.logger, notInSessionLogged)
+    expectOneLogged(postRequest.logger, notInSessionLogged)
     const after = await records.load({ journeyId })
     expect(after.status).toBe(AMEND)
     expect(projectAnswers(after.fulfilment).producerIdentificationNumber).toBe(

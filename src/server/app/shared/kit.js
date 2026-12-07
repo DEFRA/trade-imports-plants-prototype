@@ -14,6 +14,8 @@ import { copy as sharedEn } from './copy.en.js'
 import { copy as sharedCy } from './copy.cy.js'
 import { isRecoverableBackendError } from '../services/persistence/records/errors.js'
 import { errFieldUnlessLogged } from '../../common/helpers/logging/logged-error.js'
+import { journeyEventFields } from '../../common/helpers/logging/log-fields.js'
+import { messageNaming } from '../../common/helpers/logging/message-naming.js'
 import { pushTrail } from './trail.js'
 
 export {
@@ -145,6 +147,7 @@ export const errorSummary = (
 export const fieldError = (fieldErrors, field) =>
   fieldErrors?.[field] ? { text: fieldErrors[field] } : undefined
 
+export const STALE_CONCURRENCY_REASON = 'stale-concurrency-token'
 export const REFUSAL_LOG_MESSAGE = 'Answer refused, page shown again'
 export const SAVE_FALLBACK_LOG_MESSAGE =
   'Save failed on a recoverable backend error, fallback response sent'
@@ -154,21 +157,33 @@ export const SAVE_FALLBACK_LOG_MESSAGE =
  * messages.
  *
  * @param {object} request - the request being answered.
- * @param {object} [options] - other keys (the named reason, ids) are logged as given.
+ * @param {object} [options] - other keys (ids, the values decided about) are
+ * named in the message.
+ * @param {string} [options.reason] - the named reason, logged as `event.reason`.
+ * @param {string} [options.journeyId] - the journey the refusal is about; the
+ * route's journey when not given.
+ * @param {string} [options.message] - the fixed text the line starts with.
  * @param {object} [options.fieldErrors] - map of field key to the message the
  * page shows (may be empty). Only for a refusal that is not the user's own
  * input (a state refusal, a tampered post, another service refusing), never
  * for errors the user can correct on the form.
  */
-export const logRefusal = (request, { fieldErrors = {}, ...details } = {}) =>
+export const logRefusal = (
+  request,
+  {
+    fieldErrors = {},
+    reason,
+    journeyId = request.params.journeyId,
+    message = REFUSAL_LOG_MESSAGE,
+    ...details
+  } = {}
+) =>
   request.logger.info(
-    {
+    journeyEventFields({ journeyId, reason }),
+    messageNaming(message, {
       ...details,
-      journeyId: request.params.journeyId,
-      route: request.route?.path,
       errorCodes: Object.keys(fieldErrors)
-    },
-    REFUSAL_LOG_MESSAGE
+    })
   )
 
 export const hubExitTarget = (request) =>
@@ -182,14 +197,15 @@ const nextPagePath = (request, page, scope) => {
   }
   if (landing.unopened) {
     request.logger.info(
-      {
-        journeyId,
-        route: request.route?.path,
-        savedPageId: page.id,
-        unopenedPageId: landing.unopened.pageId,
-        missingAnswerIds: landing.unopened.missingAnswerIds
-      },
-      'Save and continue opened the page that asks for a missing earlier answer'
+      journeyEventFields({ journeyId }),
+      messageNaming(
+        'Save and continue opened the page that asks for a missing earlier answer',
+        {
+          savedPageId: page.id,
+          unopenedPageId: landing.unopened.pageId,
+          missingAnswerIds: landing.unopened.missingAnswerIds
+        }
+      )
     )
   }
   return landing.path
@@ -314,12 +330,10 @@ export const recoverableSave = async (
     if (isRecoverableBackendError(error)) {
       request.logger.warn(
         {
-          ...ids,
-          journeyId: request.params.journeyId,
-          route: request.route?.path,
+          ...journeyEventFields({ journeyId: request.params.journeyId }),
           ...errFieldUnlessLogged(error)
         },
-        SAVE_FALLBACK_LOG_MESSAGE
+        messageNaming(SAVE_FALLBACK_LOG_MESSAGE, ids)
       )
       return { failure: await onRecoverableFailure() }
     }
@@ -333,11 +347,14 @@ const redirectOnStaleAction = (post) => async (request, h) => {
   } catch (error) {
     if (isStaleConcurrencyRefusal(error)) {
       request.logger.info(
-        {
+        journeyEventFields({
           journeyId: request.params?.journeyId,
-          postedConcurrencyToken: request.payload?.concurrencyToken
-        },
-        'Save refused: the notification changed since the page was shown'
+          reason: STALE_CONCURRENCY_REASON
+        }),
+        messageNaming(
+          'Save refused: the notification changed since the page was shown',
+          { postedConcurrencyToken: request.payload?.concurrencyToken }
+        )
       )
       const query = request.url.searchParams
       query.set('staleAction', '1')
