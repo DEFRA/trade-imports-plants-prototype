@@ -19,6 +19,12 @@ import {
 import { configureSession } from './persistence/session.js'
 import { BackendRequestError } from '../services/persistence/records/errors.js'
 import { markErrorLogged } from '../../common/helpers/logging/logged-error.js'
+import { journeyEventFields } from '../../common/helpers/logging/log-fields.js'
+import { messageNaming } from '../../common/helpers/logging/message-naming.js'
+import {
+  ECS_PLATFORM_FIELDS,
+  recordingLogger
+} from '../../common/test-helpers/ecs-log-lines.js'
 import { records as recordsReal } from '../services/persistence/records/real/index.js'
 import { records as recordsStub } from '../services/persistence/records/stub/index.js'
 import { session as sessionStub } from '../services/persistence/session/stub.js'
@@ -123,59 +129,70 @@ export const stubH = (request, { writesStateToRequest = false } = {}) => {
     view: stubView(captured),
     redirect: stubRedirect,
     response: stubResponse,
+    continue: Symbol('continue'),
     captured
   }
 }
 
-/** A request logger that keeps every line it is given in `entries`. */
-export const recordingLogger = () => {
-  const entries = []
-  const recordAt = (level) => (fields, message) =>
-    entries.push({ level, fields, message })
-  return {
-    entries,
-    debug: recordAt('debug'),
-    info: recordAt('info'),
-    warn: recordAt('warn'),
-    error: recordAt('error')
-  }
-}
+export { recordingLogger }
 
-/** Asserts the logger holds exactly one line. */
-export const expectOneLogged = (logger, { level, fields, message }) =>
-  expect(logger.entries).toEqual([{ level, fields, message }])
+/** The whole ECS line for `message` at `level`, with `fields` as written. */
+export const ecsLine = ({ level, message, fields = {} }) => ({
+  ...ECS_PLATFORM_FIELDS,
+  'log.level': level,
+  message,
+  ...fields
+})
 
-const refusalEntry = ({ journeyId, errorCodes, ...details }) => ({
+/** Asserts the logger holds exactly one line, the whole ECS line given. */
+export const expectOneLogged = (logger, logged) =>
+  expect(logger.entries).toEqual([ecsLine(logged)])
+
+/** The refusal as logged: the journey id and reason as its event, at info, with
+ * the other details and the error codes named in its message. */
+export const refusalLogged = ({
+  journeyId,
+  reason,
+  errorCodes = [],
+  ...details
+}) => ({
   level: 'info',
-  message: REFUSAL_LOG_MESSAGE,
-  fields: expect.objectContaining({ journeyId, errorCodes, ...details })
+  message: messageNaming(REFUSAL_LOG_MESSAGE, { ...details, errorCodes }),
+  fields: journeyEventFields({ journeyId, reason })
 })
 
 export const expectNoRefusalLogged = (logger) =>
   expect(
-    logger.entries.filter(({ message }) => message === REFUSAL_LOG_MESSAGE)
+    logger.entries.filter(({ message }) =>
+      message.startsWith(REFUSAL_LOG_MESSAGE)
+    )
   ).toEqual([])
 
 export const expectOneRefusalLogged = (logger, refusal) =>
-  expectOneLogged(logger, refusalEntry(refusal))
+  expectOneLogged(logger, refusalLogged(refusal))
 
-/** The log entry for a save fallback: the journey id and any ids the page
- * passed, at warn. */
-export const saveFallbackEntry = ({ journeyId, ...ids }) => ({
+/** The save fallback as logged: the journey id as its event, at warn, with the ids
+ * the page passed named in its message, and err, when given, as its `error`. */
+export const saveFallbackLogged = ({ journeyId, err, ...ids }) => ({
   level: 'warn',
-  message: SAVE_FALLBACK_LOG_MESSAGE,
-  fields: expect.objectContaining({ journeyId, ...ids })
+  message: messageNaming(SAVE_FALLBACK_LOG_MESSAGE, ids),
+  fields: {
+    ...journeyEventFields({ journeyId }),
+    ...(err ? { error: errorLogged(err) } : {})
+  }
 })
 
-/** Asserts the logger holds one line, the save fallback's, with no error in
- * its fields. */
-export const expectOneSaveFallbackLogged = (logger, fallback) => {
-  expectOneLogged(logger, saveFallbackEntry(fallback))
-  expect(logger.entries[0].fields).not.toHaveProperty('err')
-}
+const errorLogged = (err) => ({
+  type: err.name,
+  message: err.message,
+  stack_trace: expect.stringMatching(new RegExp(`^${err.name}: `))
+})
+
+export const expectOneSaveFallbackLogged = (logger, fallback) =>
+  expectOneLogged(logger, saveFallbackLogged(fallback))
 
 /** The recoverable records error for a backend that answered 503 to
- * `operation`, marked as already logged by the records adapter. */
+ * `operation`, marked as already logged. */
 export const loggedBackendRefusal = (operation) =>
   markErrorLogged(
     new BackendRequestError(operation, {
