@@ -395,6 +395,9 @@ set-up in the test file:
     nested
   - `journeyRequest`, `stubH`, `recordingH` and `recordingLogger` build the
     request, toolkit and logger
+  - the logger keeps each line as the ECS JSON CDP receives, and fails the test
+    on a field CDP's logging schema drops; `expectOneLogged`, `ecsLine`,
+    `refusalLogged` and `saveFallbackLogged` assert or build a whole line
   - `stubH(request, { writesStateToRequest: true })` writes each cookie it is
     given onto `request.state`
   - `requestAsSessionHoldingNoJourney` runs a GET and a POST handler as a

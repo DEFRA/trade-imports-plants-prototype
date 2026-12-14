@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { driveHandler } from '../../../../../../engine/test-support.js'
+import {
+  driveHandler,
+  expectOneLogged
+} from '../../../../../../engine/test-support.js'
+import { messageNaming } from '../../../../../../../common/helpers/logging/message-naming.js'
 import { offeredForRole } from '../../../../../../services/address-book/index.js'
 import { STUB_BOOK } from '../../../../../../services/address-book/stub/index.js'
 import { useStubbedHighRiskPlantsJourney } from '../../test-support.js'
@@ -101,12 +105,14 @@ export const describePaging = ({
  * @param {string} picker.pickerName - the page's name, for the describe
  * @param {Function} picker.get - the page's GET handler
  * @param {Function} picker.seed - gives the journey state the page opens on
+ * @param {string} picker.fieldName - the answer name the page collects
  * @param {number} picker.wholeCount - how many stub records this picker offers: those carrying its role, together with those carrying none
  */
 export const describePageServedWhenNotAsAsked = ({
   pickerName,
   get,
   seed,
+  fieldName,
   wholeCount
 }) => {
   const lastPage = pageCountOf(wholeCount)
@@ -122,17 +128,18 @@ export const describePageServedWhenNotAsAsked = ({
       })
 
       expect(result.view.context.picker.page).toBe(lastPage)
-      expect(result.logger.entries).toEqual([
-        {
-          level: 'info',
-          message:
-            'Address picker page is past the last page, serving the last page',
-          fields: expect.objectContaining({
+      expectOneLogged(result.logger, {
+        level: 'info',
+        message: messageNaming(
+          'Address picker page is past the last page, serving the last page',
+          {
+            fieldName,
             requestedPage: pastTheLastPage,
             servedPage: lastPage
-          })
-        }
-      ])
+          }
+        ),
+        fields: { event: { reference: result.journeyId } }
+      })
     })
 
     it.each(['nonsense', '3abc', '2.9', '1e3', '0', '-1'])(
@@ -144,17 +151,14 @@ export const describePageServedWhenNotAsAsked = ({
         })
 
         expect(result.view.context.picker.page).toBe(FIRST_PAGE)
-        expect(result.logger.entries).toEqual([
-          {
-            level: 'info',
-            message:
-              'Address picker page is not a page number, serving the first page',
-            fields: expect.objectContaining({
-              requestedPage: asked,
-              servedPage: FIRST_PAGE
-            })
-          }
-        ])
+        expectOneLogged(result.logger, {
+          level: 'info',
+          message: messageNaming(
+            'Address picker page is not a page number, serving the first page',
+            { fieldName, requestedPage: asked, servedPage: FIRST_PAGE }
+          ),
+          fields: { event: { reference: result.journeyId } }
+        })
       }
     )
   })
