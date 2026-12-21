@@ -14,6 +14,8 @@ import {
 } from '../../../../../../engine/persistence/records.js'
 import { store } from '../../../../../../engine/store.js'
 import {
+  authenticatedCredentials,
+  expectOneLogged,
   expectOneSaveFallbackLogged,
   journeyRequest,
   loggedBackendRefusal,
@@ -74,13 +76,11 @@ describe('amend routes', () => {
 
     await post(request, stubH())
 
-    expect(request.logger.entries).toEqual([
-      {
-        level: 'info',
-        fields: { journeyId, organisationId: expect.any(String) },
-        message: 'Amendment started'
-      }
-    ])
+    expectOneLogged(request.logger, {
+      level: 'info',
+      fields: { event: { reference: journeyId } },
+      message: `Amendment started for organisationId ${authenticatedCredentials.organisationId}`
+    })
   })
 
   it('Should change nothing and open the notification list for a reference no record exists for', async () => {
