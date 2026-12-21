@@ -1,7 +1,10 @@
 import { statusCodes } from '../../../../../../common/constants/status-codes.js'
 import { currentOrganisationId } from '../../../../../../common/helpers/organisation-id.js'
 import { notificationsUrl } from '../config.js'
-import { journeyReferenceFields } from '../journey-reference-fields.js'
+import {
+  journeyEventFields,
+  responseStatusFields
+} from '../../../../../../common/helpers/logging/log-fields.js'
 import { refuseUnlessOk, requestBackend } from './send.js'
 import { logger } from '../logger.js'
 
@@ -17,8 +20,11 @@ export const getFulfilment = async (journeyId) => {
   }
   if (response.status === statusCodes.forbidden) {
     logger.warn(
-      journeyReferenceFields(journeyId),
-      `Backend refused fulfilment read for organisation ${currentOrganisationId()}: ${response.status}`
+      {
+        ...journeyEventFields({ journeyId }),
+        ...responseStatusFields(response.status)
+      },
+      `Backend refused fulfilment read for organisation ${currentOrganisationId()}`
     )
     return undefined
   }

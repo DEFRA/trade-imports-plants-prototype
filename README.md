@@ -125,8 +125,8 @@ Deployed end-to-end tests for this service live in the shared tests repository
 
 ### Node.js
 
-Node 26.13.1 or later, and npm 11.6.2 or later — the floor in `engines`.
-`.nvmrc` pins Node 26.13.1.
+Node 26.15.1 or later, and npm 11.6.2 or later — the floor in `engines`.
+`.nvmrc` pins Node 26.15.1.
 
 To use the correct version of Node.js for this application, via nvm:
 

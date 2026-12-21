@@ -1,3 +1,5 @@
+import { journeyEventFields } from '../../../../../../../common/helpers/logging/log-fields.js'
+import { messageNaming } from '../../../../../../../common/helpers/logging/message-naming.js'
 import {
   dashboardPath,
   pagePath,
@@ -35,8 +37,11 @@ const deletable = (journey) =>
 const journeyBelongsToSession = (request) =>
   isKnownJourney(request, request.params.journeyId)
 
-const refuseDelete = (request, h, fields) => {
-  request.logger.info(fields, 'Delete refused')
+const refuseDelete = (request, h, { journeyId, reason, ...details }) => {
+  request.logger.info(
+    journeyEventFields({ journeyId, reason }),
+    messageNaming('Delete refused', details)
+  )
   return h.redirect(dashboardPath())
 }
 
@@ -67,7 +72,7 @@ const get = async (request, h) => {
   if (!(await journeyBelongsToSession(request))) {
     return refuseDelete(request, h, {
       journeyId: request.params.journeyId,
-      refusal: DELETE_REFUSAL.notInSession
+      reason: DELETE_REFUSAL.notInSession
     })
   }
   const { journey, answers, evaluation } = await state.get(request, h)
@@ -76,7 +81,7 @@ const get = async (request, h) => {
     : refuseDelete(request, h, {
         journeyId: journey.journeyId,
         status: journey.status,
-        refusal: DELETE_REFUSAL.notDeletable
+        reason: DELETE_REFUSAL.notDeletable
       })
 }
 
@@ -84,7 +89,7 @@ const post = async (request, h) => {
   if (!(await journeyBelongsToSession(request))) {
     return refuseDelete(request, h, {
       journeyId: request.params.journeyId,
-      refusal: DELETE_REFUSAL.notInSession
+      reason: DELETE_REFUSAL.notInSession
     })
   }
   const { journey, answers, evaluation } = await state.get(request, h)
@@ -92,7 +97,7 @@ const post = async (request, h) => {
     return refuseDelete(request, h, {
       journeyId: journey.journeyId,
       status: journey.status,
-      refusal: DELETE_REFUSAL.notDeletable
+      reason: DELETE_REFUSAL.notDeletable
     })
   }
 
