@@ -21,15 +21,13 @@ const copy = copyFor({ en, cy })
 const get = async (request, h) => {
   const { journey, answers } = await state.get(request, h)
   if (journey.status !== state.SUBMITTED) {
-    request.logger.info(
-      {
-        journeyId: journey.journeyId,
-        status: journey.status,
-        organisationId: organisationIdOf(request),
-        refusal: 'not-submitted'
-      },
-      'Confirmation refused'
-    )
+    kit.logRefusal(request, {
+      message: 'Confirmation refused',
+      journeyId: journey.journeyId,
+      reason: 'not-submitted',
+      status: journey.status,
+      organisationId: organisationIdOf(request)
+    })
     return h.redirect(pagePath(journey.journeyId, declarationPage.slug))
   }
   return h.view(`${TEMPLATES}/features/confirmation/template`, {

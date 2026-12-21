@@ -240,8 +240,9 @@ dependency and operation. A new client call adds its row there.
 A branch that changes what a request does — a refusal, a redirect away from the
 normal next page, a retry or a fallback — logs once through `request.logger`,
 so the line carries the request's trace id. Log the ids support searches by:
-`journeyId` always, plus the reason and any token or code the decision turned
-on. Log a caught error as `{ err }`, never only its message.
+the journey id as `event.reference` always, plus the reason and any token or
+code the decision turned on, written as the lines below describe. Log a caught
+error as `{ err }`, never only its message.
 
 A refusal of the user's own input logs nothing: one the user can correct on the
 form as rendered (a blank answer, a typed value that fails its rule, or a
@@ -249,9 +250,21 @@ choice the form offers that the page then refuses). Every other refusal that
 shows the page again (a state refusal, a tampered post or an id the page does
 not hold, a bare 400, another service refusing what this one accepted) calls
 `kit.logRefusal(request, { ...details })` once, before it renders, whatever
-status code it answers with. The line is info, carries `journeyId`, the route
-and the error codes, and takes any named reason or ids the branch decided on
-as further keys of the options.
+status code it answers with. The line is info. It writes the journey id as
+`event.reference` and a named `reason` as `event.reason`, and names the error
+codes and any other ids the branch decided on in its message, as
+`<name> <value>`.
+
+Every line keeps to
+[CDP's logging schema](https://github.com/DEFRA/cdp-documentation/blob/main/how-to/logging-json-schema.md),
+which drops any other field without an error. `journeyEventFields` and
+`responseStatusFields` in
+[`common/helpers/logging/log-fields.js`](../../common/helpers/logging/log-fields.js)
+put the journey id, a refusal reason and a status in their schema fields, and
+`messageNaming` in
+[`message-naming.js`](../../common/helpers/logging/message-naming.js) names
+every other value in the message. The logger the tests record with fails a
+test whose line holds a field off the schema.
 
 `fieldErrors` is an optional map of field key to the message the page shows; it
 fills `errorCodes` (the keys, never the messages). The
@@ -263,7 +276,8 @@ of a line that is out of range is the example of a refusal that passes its
 reason.
 
 `kit.recoverableSave()` takes the request and logs every save fallback once at
-warn, with `journeyId` plus any ids the page passes it. `recoverableSave`
+warn, with the journey as `event.reference` and any ids the page passes it
+named in its message. `recoverableSave`
 writes the fallback line; a page's fallback callback only builds the response.
 A journey backend refusal is logged with its `err` and the journey as
 `event.reference` where it is raised, and marked as logged, so the fallback
@@ -281,19 +295,18 @@ The canonical example is the declaration refusal in
 
 ```js
 request.logger.info(
-  {
-    journeyId: journey.journeyId,
-    refusal,
+  journeyEventFields({ journeyId: journey.journeyId, reason: refusal }),
+  messageNaming('Declaration refused', {
     concurrencyToken: journey.concurrencyToken
-  },
-  'Declaration refused'
+  })
 )
 ```
 
-`refusal` is one of the `DECLARATION_REFUSAL` values, so support can search for
-each reason by name.
+`refusal` is one of the `DECLARATION_REFUSAL` values, written as
+`event.reason`, so support can filter on each reason by name.
 
 Nothing logs a request or response body at INFO. A response of 500 or above is
 logged once, by `catchAll` in
 [`common/helpers/errors.js`](../../common/helpers/errors.js), with the error,
-its status and the `journeyId`.
+its status as `http.response.status_code` and the journey as
+`event.reference`.

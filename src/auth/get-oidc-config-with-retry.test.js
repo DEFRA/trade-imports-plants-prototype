@@ -7,6 +7,10 @@ import {
   useDefraIdNetwork
 } from '../server/common/test-helpers/defra-id-network.js'
 import { recordEmfDocuments } from '../server/common/test-helpers/emf-documents.js'
+import {
+  ECS_PLATFORM_FIELDS,
+  recordingLogger
+} from '../server/common/test-helpers/ecs-log-lines.js'
 
 const timedOut = () =>
   Object.assign(new Error('connect ETIMEDOUT 127.0.0.1:3007'), {
@@ -28,7 +32,7 @@ describe('getOidcConfigWithRetry', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    logger = { warn: vi.fn() }
+    logger = recordingLogger()
   })
 
   afterEach(() => {
@@ -42,7 +46,7 @@ describe('getOidcConfigWithRetry', () => {
       defraIdDiscoveryDocument
     )
 
-    expect(logger.warn).not.toHaveBeenCalled()
+    expect(logger.entries).toEqual([])
     await vi.waitFor(() =>
       expect(emf.externalCalls()).toEqual([successfulDiscoveryCall])
     )
@@ -56,7 +60,20 @@ describe('getOidcConfigWithRetry', () => {
     await stepThroughDiscoveryRetries([1000])
 
     await expect(result).resolves.toEqual(defraIdDiscoveryDocument)
-    expect(logger.warn).toHaveBeenCalledTimes(1)
+    expect(logger.entries).toEqual([
+      {
+        ...ECS_PLATFORM_FIELDS,
+        'log.level': 'warn',
+        message: 'OIDC discovery failed on attempt 1, retrying',
+        url: { full: defraIdDiscoveryUrl },
+        error: {
+          type: 'Error',
+          message: 'Client request error: connect ETIMEDOUT 127.0.0.1:3007',
+          code: 'ETIMEDOUT',
+          stack_trace: expect.stringMatching(/^Error: connect ETIMEDOUT/)
+        }
+      }
+    ])
     await vi.waitFor(() =>
       expect(emf.externalCalls()).toEqual([
         failedDiscoveryCall,
@@ -76,7 +93,11 @@ describe('getOidcConfigWithRetry', () => {
       `OIDC discovery at ${defraIdDiscoveryUrl} failed after 4 attempts`
     )
     expect(error.cause.code).toBe('ETIMEDOUT')
-    expect(logger.warn).toHaveBeenCalledTimes(3)
+    expect(logger.entries.map(({ message }) => message)).toEqual([
+      'OIDC discovery failed on attempt 1, retrying',
+      'OIDC discovery failed on attempt 2, retrying',
+      'OIDC discovery failed on attempt 3, retrying'
+    ])
     await vi.waitFor(() =>
       expect(emf.externalCalls()).toEqual(Array(4).fill(failedDiscoveryCall))
     )
