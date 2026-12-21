@@ -1,3 +1,5 @@
+import { journeyEventFields } from '../../../../../../../common/helpers/logging/log-fields.js'
+import { messageNaming } from '../../../../../../../common/helpers/logging/message-naming.js'
 import * as state from '../../../../../../engine/index.js'
 import {
   HTTP_STATUS_BAD_REQUEST,
@@ -21,13 +23,11 @@ const resultsPageToOpen = (request, fieldName, requestedPage) => {
   }
   if (requestedPage !== undefined) {
     request.logger.info(
-      {
-        journeyId: request.params.journeyId,
-        fieldName,
-        requestedPage,
-        servedPage: FIRST_PAGE
-      },
-      'Address picker page is not a page number, serving the first page'
+      journeyEventFields({ journeyId: request.params.journeyId }),
+      messageNaming(
+        'Address picker page is not a page number, serving the first page',
+        { fieldName, requestedPage, servedPage: FIRST_PAGE }
+      )
     )
   }
   return FIRST_PAGE

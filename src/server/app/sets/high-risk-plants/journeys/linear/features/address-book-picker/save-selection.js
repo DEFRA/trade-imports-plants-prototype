@@ -1,3 +1,5 @@
+import { journeyEventFields } from '../../../../../../../common/helpers/logging/log-fields.js'
+import { messageNaming } from '../../../../../../../common/helpers/logging/message-naming.js'
 import { organisationIdOf } from '../../../../../../../common/helpers/organisation-id.js'
 import * as kit from '../../../../../../shared/kit.js'
 import * as addressBook from '../../../../../../services/address-book/index.js'
@@ -43,8 +45,11 @@ export const resolveSelectionOnSave = async (
 
   if (!selectedId) {
     request.logger.info(
-      { journeyId, fieldName },
-      'Address picker saved with no address chosen, nothing committed'
+      journeyEventFields({ journeyId }),
+      messageNaming(
+        'Address picker saved with no address chosen, nothing committed',
+        { fieldName }
+      )
     )
     return { outcome: SELECTION.nothingChosen }
   }

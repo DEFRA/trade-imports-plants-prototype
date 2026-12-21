@@ -7,6 +7,8 @@ import {
 import { currentSetBase, currentSetId } from '../shared/set-context.js'
 import { records, SUBMITTED } from './persistence/records.js'
 import { buildActor } from '../../common/helpers/actor-helpers.js'
+import { journeyEventFields } from '../../common/helpers/logging/log-fields.js'
+import { messageNaming } from '../../common/helpers/logging/message-naming.js'
 
 export {
   flowOnlyAnswersCookie,
@@ -52,9 +54,12 @@ const JOURNEY_REFUSAL = Object.freeze({
 
 const logJourneyActionRefused = (
   request,
-  { action, journeyId, reason, ...fields }
+  { action, journeyId, reason, ...details }
 ) => {
-  request.logger.info({ journeyId, reason, ...fields }, `${action} refused`)
+  request.logger.info(
+    journeyEventFields({ journeyId, reason }),
+    messageNaming(`${action} refused`, details)
+  )
 }
 
 const JOURNEY_MEMO = Symbol('currentJourney')
@@ -79,7 +84,7 @@ const loadAndRememberJourney = async (request, h, journeyId) => {
   const loaded = await records.load({ journeyId })
   if (loaded && !(await isKnownJourney(request, journeyId))) {
     request.logger.info(
-      { journeyId },
+      journeyEventFields({ journeyId }),
       'Notification added to the known journeys of this session'
     )
     await session.addKnownJourney(request, h, journeyId)

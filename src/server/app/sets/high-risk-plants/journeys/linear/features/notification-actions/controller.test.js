@@ -11,12 +11,15 @@ import { records } from '../../../../../../engine/persistence/records.js'
 import { knownJourneysCookie } from '../../../../../../engine/journey.js'
 import {
   backendJourneyId,
+  ecsLine,
   expectOneLogged,
   fetchMock,
   journeyRequest,
   stubH,
   useBackendRecords
 } from '../../../../../../engine/test-support.js'
+import { createLogger } from '../../../../../../../common/helpers/logging/logger.js'
+import { recordEcsLogLines } from '../../../../../../../common/test-helpers/ecs-log-lines.js'
 import { useStubbedHighRiskPlantsJourney } from '../../test-support.js'
 import { routes } from './controller.js'
 
@@ -107,15 +110,13 @@ describe('copy notification action', () => {
       expectOneLogged(request.logger, {
         level: 'info',
         message: 'Copy refused',
-        fields: {
-          journeyId: source.journeyId,
-          reason: 'not-found'
-        }
+        fields: { event: { reference: source.journeyId, reason: 'not-found' } }
       })
     })
   })
 
   describe('against the backend', () => {
+    const ecsLog = recordEcsLogLines()
     useBackendRecords(SET_ID)
 
     it('Should re-render the notification view at 500 after a recoverable backend failure', async () => {
@@ -141,7 +142,10 @@ describe('copy notification action', () => {
         status: 409
       }))
 
-      const request = journeyRequest(backendJourneyId, { payload: copyPayload })
+      const request = journeyRequest(backendJourneyId, {
+        payload: copyPayload,
+        logger: createLogger()
+      })
       const h = stubH(request)
       const response = await copyPost(request, h)
 
@@ -149,15 +153,22 @@ describe('copy notification action', () => {
         `${pagePath(backendJourneyId, CYA_SLUG)}?staleAction=1`
       )
       expect(h.cookies).toEqual({})
-      expectOneLogged(request.logger, {
-        level: 'info',
-        message: 'Copy refused as stale',
-        fields: {
-          journeyId: backendJourneyId,
-          reason: 'stale-concurrency-token',
-          postedConcurrencyToken: '0'
-        }
-      })
+      expect(
+        ecsLog.linesWithMessage(
+          'Copy refused as stale for postedConcurrencyToken 0'
+        )
+      ).toEqual([
+        ecsLine({
+          level: 'info',
+          message: 'Copy refused as stale for postedConcurrencyToken 0',
+          fields: {
+            event: {
+              reference: backendJourneyId,
+              reason: 'stale-concurrency-token'
+            }
+          }
+        })
+      ])
     })
   })
 })
