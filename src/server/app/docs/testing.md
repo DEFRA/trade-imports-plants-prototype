@@ -35,6 +35,49 @@ are the URLs production serves. `installFixture()` is idempotent: the global
 set-up calls it, and a test that reconfigures a port calls it again to put the
 fixture back.
 
+## Proving a date does not depend on the time zone
+
+The unit suite runs under `TZ=UTC` (the `test`, `test:high-risk-plants` and
+`test:watch` scripts in `package.json`), so every test starts from the same
+zone wherever it runs. UTC is also the one zone where a renderer that reads
+the process zone and one that does not give the same answer, so a date test
+that never moves the zone cannot fail when that fault is live.
+
+[`run-in-zone.js`](../../common/test-helpers/run-in-zone.js) moves the process
+zone for one block of assertions:
+
+- `runInZone(zone, assertions)` sets `TZ`, checks the move took (Node caches
+  the zone, and a runtime that stopped honouring the change would leave every
+  zone test passing for nothing), runs the assertions and puts `TZ` back. An
+  unset `TZ` is deleted rather than assigned back: `process.env` turns
+  `undefined` into the string `'undefined'`, an invalid zone every later test
+  in the worker would inherit. That only shows when a file runs on its own,
+  outside the `TZ=UTC` scripts.
+- `WEST_OF_UTC` (`America/New_York`) catches a renderer that reads the process
+  zone: midnight UTC on the 21st is the 20th in New York.
+- `EAST_OF_UTC` (`Pacific/Auckland`) catches parsing or building that reads
+  local time: a date-only `2026-07-21` read as Auckland midnight is the 20th in
+  UTC, an offset-less `2026-09-10T23:35:39` read as Auckland time is the 10th
+  in London, and a date built from local parts lands a day early.
+
+Run a rendering test under both. Do not swap them for `UTC` or
+`Europe/London`: `UTC` arms neither fault, London is on UTC all winter, and as
+the process zone London equals the service zone, so it can never show a
+renderer reading the process zone in place of `SERVICE_TIME_ZONE`.
+
+[`with-service-zone-west-of-utc.js`](../../common/test-helpers/with-service-zone-west-of-utc.js)
+swaps `SERVICE_TIME_ZONE` itself for `WEST_OF_UTC` and hands back a fresh
+import of the module under test. Under the real `Europe/London`, which is
+never behind UTC, a renderer that converts a calendar date through the service
+zone and one that does not agree on every date, so only a west service zone
+shows which one a function or a dashboard column uses. It replaces one of the
+project's own modules, which the house rules otherwise forbid: that module
+holds one constant and no behaviour, and exists so it can be swapped. Assert
+beside each use that a moment moves back a day, so the swap is shown to be
+live. The swap resets the module registry, so a test whose module reads the
+set context registers the set's mount in the fresh registry before importing
+it (see the dashboard row test).
+
 ## The second set and the completeness gate
 
 [`test/fixtures/second-set.js`](../../../../test/fixtures/second-set.js) is a

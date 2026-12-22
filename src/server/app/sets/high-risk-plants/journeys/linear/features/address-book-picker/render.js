@@ -1,5 +1,4 @@
-import { journeyEventFields } from '../../../../../../../common/helpers/logging/log-fields.js'
-import { messageNaming } from '../../../../../../../common/helpers/logging/message-naming.js'
+import { journeyLogArguments } from '../../../../../../../common/helpers/logging/journey-log-arguments.js'
 import * as kit from '../../../../../../shared/kit.js'
 import * as addressBook from '../../../../../../services/address-book/index.js'
 import { organisationIdOf } from '../../../../../../../common/helpers/organisation-id.js'
@@ -87,10 +86,14 @@ export const renderPicker = async (
   const servedPage = servedPageOf(resultsPage, found.length)
   if (servedPage !== resultsPage) {
     request.logger.info(
-      journeyEventFields({ journeyId: current.journey.journeyId }),
-      messageNaming(
-        'Address picker page is past the last page, serving the last page',
-        { fieldName, requestedPage: resultsPage, servedPage }
+      ...journeyLogArguments(
+        {
+          journeyId: current.journey.journeyId,
+          fieldName,
+          requestedPage: resultsPage,
+          servedPage
+        },
+        'Address picker page is past the last page, serving the last page'
       )
     )
   }

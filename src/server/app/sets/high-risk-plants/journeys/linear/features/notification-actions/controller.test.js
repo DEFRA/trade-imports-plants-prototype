@@ -12,14 +12,14 @@ import { knownJourneysCookie } from '../../../../../../engine/journey.js'
 import {
   backendJourneyId,
   ecsLine,
-  expectOneLogged,
+  expectOneJourneyActionRefusedLogged,
   fetchMock,
   journeyRequest,
   stubH,
   useBackendRecords
 } from '../../../../../../engine/test-support.js'
 import { createLogger } from '../../../../../../../common/helpers/logging/logger.js'
-import { recordEcsLogLines } from '../../../../../../../common/test-helpers/ecs-log-lines.js'
+import { recordCdpCheckedLines } from '../../../../../../../common/test-helpers/ecs-log-lines.js'
 import { useStubbedHighRiskPlantsJourney } from '../../test-support.js'
 import { routes } from './controller.js'
 
@@ -107,16 +107,16 @@ describe('copy notification action', () => {
 
       expect(response.redirect).toBe(dashboardPath())
       expect(h.cookies).toEqual({})
-      expectOneLogged(request.logger, {
-        level: 'info',
-        message: 'Copy refused',
-        fields: { event: { reference: source.journeyId, reason: 'not-found' } }
+      expectOneJourneyActionRefusedLogged(request.logger, {
+        journeyId: source.journeyId,
+        reason: 'not-found',
+        action: 'Copy'
       })
     })
   })
 
   describe('against the backend', () => {
-    const ecsLog = recordEcsLogLines()
+    const ecsLog = recordCdpCheckedLines()
     useBackendRecords(SET_ID)
 
     it('Should re-render the notification view at 500 after a recoverable backend failure', async () => {
@@ -153,19 +153,16 @@ describe('copy notification action', () => {
         `${pagePath(backendJourneyId, CYA_SLUG)}?staleAction=1`
       )
       expect(h.cookies).toEqual({})
-      expect(
-        ecsLog.linesWithMessage(
-          'Copy refused as stale for postedConcurrencyToken 0'
-        )
-      ).toEqual([
+      expect(ecsLog.linesWithMessage('Copy refused as stale')).toEqual([
         ecsLine({
           level: 'info',
-          message: 'Copy refused as stale for postedConcurrencyToken 0',
+          message: 'Copy refused as stale',
           fields: {
             event: {
               reference: backendJourneyId,
               reason: 'stale-concurrency-token'
-            }
+            },
+            tenant: { message: 'postedConcurrencyToken 0' }
           }
         })
       ])

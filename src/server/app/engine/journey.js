@@ -7,8 +7,8 @@ import {
 import { currentSetBase, currentSetId } from '../shared/set-context.js'
 import { records, SUBMITTED } from './persistence/records.js'
 import { buildActor } from '../../common/helpers/actor-helpers.js'
-import { journeyEventFields } from '../../common/helpers/logging/log-fields.js'
-import { messageNaming } from '../../common/helpers/logging/message-naming.js'
+import { eventFields } from '../../common/helpers/logging/log-fields.js'
+import { journeyLogArguments } from '../../common/helpers/logging/journey-log-arguments.js'
 
 export {
   flowOnlyAnswersCookie,
@@ -17,8 +17,7 @@ export {
 
 /**
  * Registers the active set's journey cookies on the server, scoped to the
- * set's mount. Call it inside the set's context, after `registerSetMount` and
- * `configureSession`.
+ * set's mount.
  *
  * @param {object} server - the Hapi server the set is registering on.
  * @throws {Error} when the session is not configured for the active set.
@@ -52,13 +51,11 @@ const JOURNEY_REFUSAL = Object.freeze({
   NOT_EDITABLE: 'not-editable'
 })
 
-const logJourneyActionRefused = (
-  request,
-  { action, journeyId, reason, ...details }
-) => {
+export const JOURNEY_ACTION_REFUSED_MESSAGE = 'Journey action refused'
+
+const logJourneyActionRefused = (request, refusal) => {
   request.logger.info(
-    journeyEventFields({ journeyId, reason }),
-    messageNaming(`${action} refused`, details)
+    ...journeyLogArguments(refusal, JOURNEY_ACTION_REFUSED_MESSAGE)
   )
 }
 
@@ -84,7 +81,7 @@ const loadAndRememberJourney = async (request, h, journeyId) => {
   const loaded = await records.load({ journeyId })
   if (loaded && !(await isKnownJourney(request, journeyId))) {
     request.logger.info(
-      journeyEventFields({ journeyId }),
+      eventFields({ journeyId }),
       'Notification added to the known journeys of this session'
     )
     await session.addKnownJourney(request, h, journeyId)

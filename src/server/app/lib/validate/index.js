@@ -29,6 +29,7 @@ export {
   formatDateText,
   formatMomentAsDay,
   formatMomentAsLongDay,
+  isoDateFromDateParts,
   isRealDate,
   parseDateText,
   SERVICE_TIME_ZONE,

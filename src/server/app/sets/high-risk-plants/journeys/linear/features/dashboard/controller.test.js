@@ -22,6 +22,7 @@ import {
 } from '../../../../../../shared/kit.js'
 import {
   authenticatedActor,
+  journeyLineLogged,
   expectOneLogged,
   journeyRequest,
   stubH,
@@ -431,23 +432,28 @@ describe('dashboard banners', () => {
 })
 
 describe.each([
-  ['create POST', createPost, 'list-create', TRAIL_START.dashboard],
-  ['start entry', startGet, 'start', TRAIL_START.ins]
-])('dashboard %s', (_name, openNotification, entry, startPlace) => {
+  ['create POST', createPost, TRAIL_START.dashboard],
+  ['start entry', startGet, TRAIL_START.ins]
+])('dashboard %s', (_name, openNotification, startPlace) => {
   useStubbedHighRiskPlantsJourney()
 
-  it('Should log the new notification, its organisation and the entry once', async () => {
+  it('Should log the new notification, its organisation and where it was started once', async () => {
     const request = journeyRequest()
     const h = stubH(request)
 
     await openNotification(request, h)
 
     const newJourneyId = h.cookies[knownJourneysCookie()].at(-1)
-    expectOneLogged(request.logger, {
-      level: 'info',
-      fields: { event: { reference: newJourneyId } },
-      message: `New notification opened for entry ${entry}, organisationId ${authenticatedActor.organisationId}`
-    })
+    expectOneLogged(
+      request.logger,
+      journeyLineLogged({
+        level: 'info',
+        message: 'New notification opened',
+        journeyId: newJourneyId,
+        organisationId: authenticatedActor.organisationId,
+        startPlace
+      })
+    )
   })
 
   it('Should open the first page of the new notification carrying where it was started', async () => {

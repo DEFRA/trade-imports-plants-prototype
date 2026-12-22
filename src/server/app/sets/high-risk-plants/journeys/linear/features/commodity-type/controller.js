@@ -1,5 +1,4 @@
-import { journeyEventFields } from '../../../../../../../common/helpers/logging/log-fields.js'
-import { messageNaming } from '../../../../../../../common/helpers/logging/message-naming.js'
+import { journeyLogArguments } from '../../../../../../../common/helpers/logging/journey-log-arguments.js'
 import { TEMPLATES } from '../../config.js'
 import * as state from '../../../../../../engine/index.js'
 import {
@@ -142,10 +141,10 @@ const post = async (request, h) => {
 
   if (removed > 0) {
     request.logger.info(
-      journeyEventFields({ journeyId: request.params.journeyId }),
-      messageNaming('Commodity lines removed by a commodity type change', {
-        removed
-      })
+      ...journeyLogArguments(
+        { journeyId: request.params.journeyId, removed },
+        'Commodity lines removed by a commodity type change'
+      )
     )
     return h.redirect(listHrefAfterTypeChange(request, removed))
   }

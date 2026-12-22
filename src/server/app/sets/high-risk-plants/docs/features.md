@@ -205,10 +205,14 @@ links, copy and validation. See
   dashboard's Late tag read the stored `lateNotificationIndicator`, set when
   the notification is first submitted and never worked out again. The stored
   value is `late` or `on-time`, so the dashboard row narrows it to a boolean.
-- Dates are shown as the Europe/London calendar day, through
-  `formatMomentAsLongDay` in `lib/validate/calendar.js`. The arrival date of a consignment that has
-  already arrived is capped at today in Europe/London (regulation 26(2)(a));
-  no other bound applies, because a late notification is accepted and flagged.
+- A moment, such as when a notification was created, submitted or declared,
+  is shown as the UK day it happened, through `formatMomentAsDay` or
+  `formatMomentAsLongDay` in `lib/validate/calendar.js`. A date the user
+  chose, such as the arrival date, is shown as the day chosen, through
+  `formatCalendarDate`, whatever zone the service runs in. The arrival date of
+  a consignment that has already arrived is capped at today in Europe/London
+  (regulation 26(2)(a)); no other bound applies, because a late notification
+  is accepted and flagged.
 
 ## Client JavaScript
 

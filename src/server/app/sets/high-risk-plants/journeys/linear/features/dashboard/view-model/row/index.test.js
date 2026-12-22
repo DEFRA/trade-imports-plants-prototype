@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
+import { withServiceZoneWestOfUtc } from '../../../../../../../../../common/test-helpers/with-service-zone-west-of-utc.js'
 import { DRAFT, SUBMITTED } from '../../../../../../../../engine/index.js'
+import { SET_BASE, SET_ID } from '../../../../../../set.js'
 import { toRow } from './index.js'
+
+const importRowWithSetMounted = async () => {
+  const { registerSetMount } =
+    await import('../../../../../../../../shared/set-context.js')
+  registerSetMount(SET_ID, SET_BASE)
+  return import('./index.js')
+}
 
 const marshalledRow = {
   journeyId: '26-ABC123',
@@ -27,6 +36,29 @@ describe('#toRow', () => {
       submitted: '2 Mar 2026'
     })
   })
+
+  it('Should show created and submitted as the UK day a late-evening UTC moment fell on', async () => {
+    const row = await toRow({
+      ...marshalledRow,
+      createdAt: '2026-09-10T23:35:39Z',
+      submittedAt: '2026-09-10T23:35:39Z'
+    })
+
+    expect(row.created).toBe('11 Sep 2026')
+    expect(row.submitted).toBe('11 Sep 2026')
+  })
+
+  it('Should show the arrival as the day given with the service zone west of UTC, where a moment moves back a day', () =>
+    withServiceZoneWestOfUtc(importRowWithSetMounted, async (rowModule) => {
+      const row = await rowModule.toRow({
+        ...marshalledRow,
+        arrivalDate: '2026-07-21',
+        createdAt: '2026-07-21T00:00:00Z'
+      })
+
+      expect(row.created).toBe('20 Jul 2026')
+      expect(row.arrival).toBe('21 Jul 2026')
+    }))
 
   it('Should fall back to the raw code for an origin the country list does not name', async () => {
     expect(

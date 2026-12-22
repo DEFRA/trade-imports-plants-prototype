@@ -17,7 +17,8 @@ import { mockOidcConfig } from '../test-helpers/mock-oidc-config.js'
 import { restoreConfigAfterEach } from '../test-helpers/restore-config-after-each.js'
 import {
   ECS_PLATFORM_FIELDS,
-  recordEcsLogLines
+  ecsLine,
+  recordCdpCheckedLines
 } from '../test-helpers/ecs-log-lines.js'
 
 vi.mock('../../../auth/get-oidc-config.js', () => ({
@@ -41,6 +42,11 @@ vi.mock('../../server.js', async (importOriginal) => {
 
 import { startServer } from './start-server.js'
 import { createServer } from '../../server.js'
+
+const SERVER_STARTED_MESSAGE = 'Server started successfully'
+const SERVER_STOPPED_MESSAGE = 'Server stopped'
+const WRECK_AGENT_MESSAGE =
+  'Wreck plain-HTTP calls use the retrying keep-alive agent'
 
 describe('#startServer', () => {
   describe('When server starts', () => {
@@ -74,7 +80,7 @@ describe('#startServer', () => {
   })
 
   describe('When no HTTP proxy is configured', () => {
-    const ecsLog = recordEcsLogLines()
+    const ecsLog = recordCdpCheckedLines()
     restoreConfigAfterEach(['httpProxy'])
 
     test('logs once that the retrying keep-alive agent is installed', async () => {
@@ -83,39 +89,69 @@ describe('#startServer', () => {
       const server = await startServer()
       await server.stop({ timeout: 0 })
 
-      expect(
-        ecsLog.linesWithMessage(
-          'Wreck plain-HTTP calls use the retrying keep-alive agent'
-        )
-      ).toEqual([
+      expect(ecsLog.linesWithMessage(WRECK_AGENT_MESSAGE)).toEqual([
         {
           ...ECS_PLATFORM_FIELDS,
           'log.level': 'info',
-          message: 'Wreck plain-HTTP calls use the retrying keep-alive agent'
+          message: WRECK_AGENT_MESSAGE
         }
       ])
     })
   })
 
+  describe('When the start is logged', () => {
+    const ecsLog = recordCdpCheckedLines()
+    restoreConfigAfterEach(['port'])
+
+    test('Should log one start line with the port it listens on in tenant.message', async () => {
+      config.set('port', 0)
+
+      const server = await startServer()
+      await server.stop({ timeout: 0 })
+
+      expect(ecsLog.linesWithMessage(SERVER_STARTED_MESSAGE)).toEqual([
+        ecsLine({
+          level: 'info',
+          message: SERVER_STARTED_MESSAGE,
+          fields: { tenant: { message: `port ${server.info.port}` } }
+        })
+      ])
+      expect(ecsLog.levelledMessages()).toEqual([
+        { level: 'info', message: WRECK_AGENT_MESSAGE },
+        { level: 'info', message: 'Using Catbox Memory session cache' },
+        { level: 'info', message: 'Request metrics registered' },
+        { level: 'info', message: 'Checking 0 CA certificate configurations' },
+        { level: 'info', message: 'Loaded 0 CA certificates' },
+        {
+          level: 'info',
+          message:
+            'Prototype password: PROTOTYPE_PASSWORD is not set, so the prototype is open to anyone who reaches it'
+        },
+        { level: 'info', message: SERVER_STARTED_MESSAGE },
+        { level: 'info', message: SERVER_STOPPED_MESSAGE }
+      ])
+    })
+  })
+
   describe('When the server stops', () => {
-    const ecsLog = recordEcsLogLines()
+    const ecsLog = recordCdpCheckedLines()
 
     test('writes one whole schema-clean line saying so', async () => {
       const server = await startServer()
       await server.stop({ timeout: 0 })
 
-      expect(ecsLog.linesWithMessage('Server stopped')).toEqual([
+      expect(ecsLog.linesWithMessage(SERVER_STOPPED_MESSAGE)).toEqual([
         {
           ...ECS_PLATFORM_FIELDS,
           'log.level': 'info',
-          message: 'Server stopped'
+          message: SERVER_STOPPED_MESSAGE
         }
       ])
     })
   })
 
   describe('When an HTTP proxy is configured', () => {
-    const ecsLog = recordEcsLogLines()
+    const ecsLog = recordCdpCheckedLines()
     restoreConfigAfterEach(['httpProxy'])
 
     let originalAgent

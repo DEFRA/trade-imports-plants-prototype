@@ -108,3 +108,61 @@ primitive for a 24-hour time.
 Structured values such as addresses are opaque to model completeness: a non-blank
 object is filled. The collecting controller must validate required subfields before
 it commits the object.
+
+## Calendar dates and moments
+
+The service handles two kinds of date, and each has its own builder and
+renderer in [`calendar.js`](../lib/validate/calendar.js).
+
+A **calendar date** is a day the user chose, such as the arrival date. It has
+no time and no zone. On the wire it is `YYYY-MM-DD`, and in process it is a
+`Date` whose UTC components are that day.
+
+- `isoDateFromDateParts` is the one builder for a calendar date leaving the
+  frontend. It writes the saved `{ day, month, year }` straight out as
+  `YYYY-MM-DD`, zero-padded, and returns `undefined` when any part is missing
+  or blank. An all-blank optional date field passes validation as
+  `{ day: '', month: '', year: '' }`, and padding that would give
+  `0000-00-00`, a date the backend rejects.
+- It never goes through a `Date`. `new Date(year, month - 1, day).toISOString()`
+  reads the process zone, so a 21 July arrival becomes
+  `2026-07-20T23:00:00.000Z` in a `Europe/London` container during British
+  Summer Time. That is right on a UTC laptop and in the unit suite, which runs
+  under `TZ=UTC`, and wrong only in production.
+- `formatCalendarDate` renders it from its own UTC components and converts it
+  through no zone, because the value already is the day. Converting it into
+  `Europe/London` gives the same answer today only because the UK is never
+  behind UTC. A service zone west of UTC would move every calendar date back a
+  day.
+
+A **moment** is something that happened at an instant, such as when a
+notification was created or submitted. On the wire it is an RFC 3339 instant
+with a `Z`.
+
+- `formatMomentAsDay` and `formatMomentAsLongDay` render the day the moment
+  fell on in `SERVICE_TIME_ZONE`, with no time. A notification submitted at
+  `2026-09-10T23:35:39Z` happened on 11 September in the UK.
+- The dashboard labels a wire value with no zone as UTC before it parses it
+  (`asUtcInstant` in
+  [`notification-helper.js`](../sets/high-risk-plants/journeys/linear/features/dashboard/notification-helper.js)).
+  A date-only arrival becomes UTC midnight on that day, and a time with no
+  offset is read as UTC rather than as the container's clock.
+
+`SERVICE_TIME_ZONE` is the zone the service reasons and renders moments in. It
+is a code constant, not config, so the date shown does not depend on the
+container's `TZ`, which differs between production (`Europe/London`), CI
+(`UTC`) and a laptop. It lives in its own module,
+[`service-time-zone.js`](../lib/validate/service-time-zone.js), so a test can
+swap it for a zone west of UTC and show that `formatCalendarDate` does not
+depend on it. `calendar.js` and `lib/validate/index.js` re-export it.
+
+Two rules in reading date text:
+
+- `parseDateText` checks the text is `d/m/yyyy` with a four-digit year before
+  date-fns parses it. date-fns reads `yyyy` as one to four digits, so without
+  the check `27/3/26` parses as the year 26 and slips under a `max` bound.
+- date-fns `parse` returns a local-time `Date`. The calendar day it names is
+  what counts, so `parseDateText` re-anchors it at midnight UTC.
+
+`formatDateText` writes `d/m/yyyy` with no leading zeros, the shape the MoJ
+date picker writes back when `leadingZeros` is unset.

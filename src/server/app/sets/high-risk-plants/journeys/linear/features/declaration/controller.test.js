@@ -7,6 +7,8 @@ import { records as recordsStub } from '../../../../../../services/persistence/r
 import { records as realRecords } from '../../../../../../services/persistence/records/real/index.js'
 import {
   ecsLine,
+  authenticatedCredentials,
+  journeyLineLogged,
   expectNoRefusalLogged,
   fetchMock,
   journeyRequest,
@@ -20,7 +22,7 @@ import {
 import { lateNotificationIndicator } from '../../../../obligations/index.js'
 import { SYSTEM_POPULATED } from '../../../../../../bridge/obligation-source.js'
 import { createLogger } from '../../../../../../../common/helpers/logging/logger.js'
-import { recordEcsLogLines } from '../../../../../../../common/test-helpers/ecs-log-lines.js'
+import { recordCdpCheckedLines } from '../../../../../../../common/test-helpers/ecs-log-lines.js'
 import { copy } from './copy/copy.en.js'
 import { DECLARATION_REFUSAL, routes, meta } from './controller.js'
 
@@ -40,7 +42,7 @@ const setup = async (seed = COMPLETE_NOTIFICATION) => {
 }
 
 describe('declaration', () => {
-  const ecsLog = recordEcsLogLines()
+  const ecsLog = recordCdpCheckedLines()
   useStubbedHighRiskPlantsJourney()
   resetMocksAndConfigAfterTests()
 
@@ -143,13 +145,16 @@ describe('declaration', () => {
     const { status, concurrencyToken } = await store.get(id)
     expect(status).toBe(state.DRAFT)
     expect(ecsLog.linesAtLevel('info')).toEqual([
-      ecsLine({
-        level: 'info',
-        message: `Declaration refused for concurrencyToken ${concurrencyToken}`,
-        fields: {
-          event: { reference: id, reason: DECLARATION_REFUSAL.review }
-        }
-      })
+      ecsLine(
+        journeyLineLogged({
+          level: 'info',
+          message: 'Declaration refused',
+          journeyId: id,
+          reason: DECLARATION_REFUSAL.review,
+          organisationId: authenticatedCredentials.organisationId,
+          concurrencyToken
+        })
+      )
     ])
   })
 

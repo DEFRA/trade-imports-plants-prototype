@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+
+import { journeyLogArguments } from './journey-log-arguments.js'
+import { markErrorLogged } from './logged-error.js'
+
+describe('#journeyLogArguments', () => {
+  it('Should put the journey id and reason on the event, the organisation in tenant.id and the other values in tenant.message, and return the message as given', () => {
+    expect(
+      journeyLogArguments(
+        {
+          journeyId: 'j-1',
+          reason: 'stale',
+          organisationId: 'org-1',
+          status: 'draft',
+          index: 2
+        },
+        'Refused'
+      )
+    ).toEqual([
+      {
+        event: { reference: 'j-1', reason: 'stale' },
+        tenant: { id: 'org-1', message: 'status draft, index 2' }
+      },
+      'Refused'
+    ])
+  })
+
+  it('Should write no tenant when the line has no organisation and no other value', () => {
+    const [fields] = journeyLogArguments({ journeyId: 'j-1' }, 'Done')
+
+    expect(fields).toStrictEqual({ event: { reference: 'j-1' } })
+  })
+
+  it('Should carry an error not yet logged, with its status code', () => {
+    const err = Object.assign(new Error('boom'), { status: 502 })
+
+    const [fields] = journeyLogArguments({ journeyId: 'j-1', err }, 'Failed')
+
+    expect(fields).toEqual({
+      err,
+      http: { response: { status_code: 502 } },
+      event: { reference: 'j-1' }
+    })
+  })
+
+  it('Should leave out an error already logged where it was raised', () => {
+    const err = markErrorLogged(
+      Object.assign(new Error('boom'), { status: 502 })
+    )
+
+    const [fields] = journeyLogArguments({ journeyId: 'j-1', err }, 'Failed')
+
+    expect(fields).toStrictEqual({ event: { reference: 'j-1' } })
+  })
+})

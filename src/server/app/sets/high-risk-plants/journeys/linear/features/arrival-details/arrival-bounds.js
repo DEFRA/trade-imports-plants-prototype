@@ -1,14 +1,13 @@
 import {
   formatDateText,
+  SERVICE_TIME_ZONE,
   startOfDayInZone
 } from '../../../../../../lib/validate/index.js'
 
-const SERVICE_TIME_ZONE = 'Europe/London'
-
 /**
  * The latest arrival date allowed, read from one clock reading: today in
- * Europe/London for a consignment that has already arrived, and no bound
- * otherwise.
+ * {@link SERVICE_TIME_ZONE} for a consignment that has already arrived, and no
+ * bound otherwise.
  *
  * @param {boolean} alreadyArrived - whether the consignment is here already.
  * @param {Date} [now] - the instant to read the calendar day from.

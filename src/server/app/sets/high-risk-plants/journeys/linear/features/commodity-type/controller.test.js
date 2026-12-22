@@ -5,6 +5,7 @@ import {
   driveHandler,
   expectBackLinkIsPath,
   expectNoRefusalLogged,
+  journeyLineLogged,
   expectOneLogged,
   expectOneSaveFallbackLogged,
   postHandlerOf,
@@ -360,12 +361,15 @@ describe('POST commodity-type — changing the type of a consignment with lines'
       payload: { commodityType: WOOD_AND_CUT_TREES, exit: 'hub' }
     })
 
-    expectOneLogged(result.logger, {
-      level: 'info',
-      fields: { event: { reference: result.journeyId } },
-      message:
-        'Commodity lines removed by a commodity type change for removed 1'
-    })
+    expectOneLogged(
+      result.logger,
+      journeyLineLogged({
+        level: 'info',
+        message: 'Commodity lines removed by a commodity type change',
+        journeyId: result.journeyId,
+        removed: 1
+      })
+    )
   })
 })
 

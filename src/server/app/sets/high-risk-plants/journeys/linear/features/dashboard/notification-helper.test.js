@@ -2,6 +2,12 @@ import { SET_BASE } from '../../../../set.js'
 import { describe, expect, it } from 'vitest'
 
 import {
+  EAST_OF_UTC,
+  runInZone,
+  WEST_OF_UTC
+} from '../../../../../../../common/test-helpers/run-in-zone.js'
+
+import {
   buildDashboardListQueryString,
   buildPageResultsRange,
   buildPageResultsRangeLabel,
@@ -216,6 +222,18 @@ describe('#formatDisplayCalendarDate', () => {
     expect(formatDisplayCalendarDate('2026-03-05')).toBe('5 Mar 2026')
   })
 
+  it.each([
+    ['east', EAST_OF_UTC],
+    ['west', WEST_OF_UTC]
+  ])(
+    'Should format the arrival day the wire carries with the process zone %s of UTC',
+    (_side, zone) => {
+      runInZone(zone, () => {
+        expect(formatDisplayCalendarDate('2026-07-21')).toBe('21 Jul 2026')
+      })
+    }
+  )
+
   it('Should answer an empty string for a missing or unparseable value', () => {
     expect(formatDisplayCalendarDate(null)).toBe('')
     expect(formatDisplayCalendarDate('not-a-date')).toBe('')
@@ -223,13 +241,31 @@ describe('#formatDisplayCalendarDate', () => {
 })
 
 describe('#formatDisplayMoment', () => {
+  const LATE_EVENING_UTC = '2026-09-10T23:35:39Z'
+  const LATE_EVENING_NO_ZONE = '2026-09-10T23:35:39'
+  const NEXT_UK_DAY = '11 Sep 2026'
+
   it('Should show a moment as the day it happened in London', () => {
-    expect(formatDisplayMoment('2026-09-10T23:35:39.455Z')).toBe('11 Sep 2026')
+    expect(formatDisplayMoment('2026-09-10T23:35:39.455Z')).toBe(NEXT_UK_DAY)
   })
 
   it('Should read a moment with no zone as UTC', () => {
-    expect(formatDisplayMoment('2026-09-10T23:35:39')).toBe('11 Sep 2026')
+    expect(formatDisplayMoment(LATE_EVENING_NO_ZONE)).toBe(NEXT_UK_DAY)
   })
+
+  it.each([
+    ['east', LATE_EVENING_UTC, EAST_OF_UTC],
+    ['east', LATE_EVENING_NO_ZONE, EAST_OF_UTC],
+    ['west', LATE_EVENING_UTC, WEST_OF_UTC],
+    ['west', LATE_EVENING_NO_ZONE, WEST_OF_UTC]
+  ])(
+    'Should show a moment as the day it happened in London with the process zone %s of UTC, for %s',
+    (_side, moment, zone) => {
+      runInZone(zone, () => {
+        expect(formatDisplayMoment(moment)).toBe(NEXT_UK_DAY)
+      })
+    }
+  )
 
   it('Should answer an empty string for a missing or unparseable value', () => {
     expect(formatDisplayMoment(undefined)).toBe('')

@@ -1,11 +1,7 @@
 import { statusCodes } from '../constants/status-codes.js'
 import { chromeFor, sharedCopy } from '../../app/shared/kit.js'
-import { errFieldUnlessLogged } from './logging/logged-error.js'
-import {
-  journeyEventFields,
-  responseStatusFields
-} from './logging/log-fields.js'
-import { messageNaming } from './logging/message-naming.js'
+import { journeyLogArguments } from './logging/journey-log-arguments.js'
+import { responseStatusFields } from './logging/log-fields.js'
 
 const ERROR_PAGE_COPY_KEY = {
   [statusCodes.notFound]: 'notFound',
@@ -28,13 +24,17 @@ export function catchAll(request, h) {
   const errorMessage = errorMessageFor(statusCode)
 
   if (statusCode >= statusCodes.internalServerError) {
-    request.logger.error(
+    const [fields, message] = journeyLogArguments(
       {
-        ...errFieldUnlessLogged(response),
-        ...responseStatusFields(statusCode),
-        ...journeyEventFields({ journeyId: request.params?.journeyId })
+        journeyId: request.params?.journeyId,
+        err: response,
+        dataset: response.data?.dataset
       },
-      messageNaming('Request failed', { dataset: response.data?.dataset })
+      'Request failed'
+    )
+    request.logger.error(
+      { ...fields, ...responseStatusFields(statusCode) },
+      message
     )
   }
 

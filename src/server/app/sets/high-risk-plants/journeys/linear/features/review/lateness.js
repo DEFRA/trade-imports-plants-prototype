@@ -1,6 +1,7 @@
 import {
   addUtcDays,
   isRealDate,
+  SERVICE_TIME_ZONE,
   startOfDayInZone
 } from '../../../../../../lib/validate/calendar.js'
 import {
@@ -8,7 +9,6 @@ import {
   POTATO_DAYS_BEFORE_ARRIVAL
 } from '../timing-windows.js'
 
-// One seam for each request; callers can supply a clock without changing global time.
 export const requestClock = (request) => request.app?.clock?.() ?? new Date()
 
 export const lateness = (clock, commodityType, arrivalDate) => {
@@ -30,7 +30,7 @@ export const lateness = (clock, commodityType, arrivalDate) => {
     arrivalDay,
     potato ? -POTATO_DAYS_BEFORE_ARRIVAL : PLANTS_WOOD_DAYS_AFTER_ARRIVAL
   )
-  return startOfDayInZone(clock, 'Europe/London') > deadline
+  return startOfDayInZone(clock, SERVICE_TIME_ZONE) > deadline
     ? 'late'
     : 'on-time'
 }

@@ -100,9 +100,10 @@ describe('delete notification routes', () => {
         event: {
           reference: journey.journeyId,
           reason: DELETE_REFUSAL.notDeletable
-        }
+        },
+        tenant: { message: `status ${DELETED}` }
       },
-      message: `${DELETE_REFUSED_MESSAGE} for status ${DELETED}`
+      message: DELETE_REFUSED_MESSAGE
     }
     expectOneLogged(getRequest.logger, notDeletableLogged)
     expectOneLogged(postRequest.logger, notDeletableLogged)

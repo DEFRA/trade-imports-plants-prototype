@@ -1,9 +1,7 @@
 import { getTraceId } from '@defra/hapi-tracing'
 
-import {
-  currentOrganisationId,
-  ORGANISATION_ID_HEADER
-} from '../../../../../../common/helpers/organisation-id.js'
+import { ORGANISATION_ID_HEADER } from '../../../../../../common/helpers/organisation-id.js'
+import { currentOrganisationId } from '../../../../../../common/helpers/request-context.js'
 import { tracingHeader } from '../config.js'
 
 export { ORGANISATION_ID_HEADER }

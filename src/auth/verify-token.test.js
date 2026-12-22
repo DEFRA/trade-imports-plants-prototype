@@ -9,7 +9,11 @@ import {
   defraIdJwksCall,
   useDefraIdNetwork
 } from '../server/common/test-helpers/defra-id-network.js'
-import { recordEcsLogLines } from '../server/common/test-helpers/ecs-log-lines.js'
+import {
+  ecsError,
+  expectedExternalCallLine,
+  recordCdpCheckedLines
+} from '../server/common/test-helpers/ecs-log-lines.js'
 import { recordEmfDocuments } from '../server/common/test-helpers/emf-documents.js'
 
 const getTraceIdMock = vi.hoisted(() => vi.fn())
@@ -43,7 +47,7 @@ describe('verifyToken', () => {
 
   const { serveDiscovery, interceptJwks } = useDefraIdNetwork()
   const emf = recordEmfDocuments()
-  const ecsLog = recordEcsLogLines()
+  const ecsLog = recordCdpCheckedLines()
   let tracingHeader
 
   const jwksLine = () => ecsLog.externalCallLine('defra-id/jwks')
@@ -70,9 +74,14 @@ describe('verifyToken', () => {
         { ...defraIdJwksCall, failure: 0 }
       ])
     )
-    expect(jwksLine()['log.level']).toBe('info')
-    expect(jwksLine().message).toMatch(
-      /^External call defra-id\/jwks \(SYN-12\) success in \d+ ms$/
+    expect(jwksLine()).toEqual(
+      expectedExternalCallLine({
+        level: 'info',
+        action: 'defra-id/jwks',
+        outcome: 'success',
+        interfaceId: 'SYN-12',
+        fields: { trace: { id: traceId } }
+      })
     )
   })
 
@@ -118,10 +127,18 @@ describe('verifyToken', () => {
         { ...defraIdJwksCall, failure: 1 }
       ])
     )
-    expect(jwksLine()['log.level']).toBe('warn')
-    expect(jwksLine().http).toEqual({ response: { status_code: 503 } })
-    expect(jwksLine().message).toMatch(
-      /^External call defra-id\/jwks \(SYN-12\) failure in \d+ ms$/
+    expect(jwksLine()).toEqual(
+      expectedExternalCallLine({
+        level: 'warn',
+        action: 'defra-id/jwks',
+        outcome: 'failure',
+        statusCode: 503,
+        interfaceId: 'SYN-12',
+        fields: {
+          trace: { id: traceId },
+          error: ecsError(new Error('Response Error: 503 Service Unavailable'))
+        }
+      })
     )
   })
 })

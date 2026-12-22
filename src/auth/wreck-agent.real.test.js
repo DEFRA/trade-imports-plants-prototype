@@ -3,7 +3,7 @@ import Wreck from '@hapi/wreck'
 
 import {
   ECS_PLATFORM_FIELDS,
-  recordingLogger
+  cdpCheckedRecordingLogger
 } from '../server/common/test-helpers/ecs-log-lines.js'
 import {
   createRetryingKeepAliveAgent,
@@ -36,7 +36,7 @@ describe('createRetryingKeepAliveAgent over a real connection', () => {
   test('connects on the second attempt after the first is refused, and logs the retry with the port', async () => {
     const port = await portNobodyListensOn()
     const server = answeringWithUrl()
-    const logger = recordingLogger({
+    const logger = cdpCheckedRecordingLogger({
       onLine: () => server.listen(port, '127.0.0.1')
     })
     const agent = createRetryingKeepAliveAgent(logger)
@@ -74,7 +74,9 @@ describe('createRetryingKeepAliveAgent over a real connection', () => {
     const port = await portNobodyListensOn()
     const warnings = []
     const agent = createRetryingKeepAliveAgent(
-      recordingLogger({ onLine: (line) => warnings.push(line.message) })
+      cdpCheckedRecordingLogger({
+        onLine: (line) => warnings.push(line.message)
+      })
     )
 
     try {
@@ -98,7 +100,7 @@ describe('createRetryingKeepAliveAgent over a real connection', () => {
       connections += 1
     })
     const port = await listen(server)
-    const agent = createRetryingKeepAliveAgent(recordingLogger())
+    const agent = createRetryingKeepAliveAgent(cdpCheckedRecordingLogger())
 
     try {
       await Wreck.post(`http://127.0.0.1:${port}/token`, {
@@ -130,7 +132,7 @@ describe('useRetryingKeepAliveAgentForWreck', () => {
       connections += 1
     })
     const port = await listen(server)
-    useRetryingKeepAliveAgentForWreck(recordingLogger())
+    useRetryingKeepAliveAgentForWreck(cdpCheckedRecordingLogger())
 
     try {
       await Wreck.get(`http://127.0.0.1:${port}/openid-configuration`)

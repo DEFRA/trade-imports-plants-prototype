@@ -8,6 +8,7 @@ import {
 import { AMEND, DRAFT } from '../engine/index.js'
 import {
   ecsLine,
+  journeyLineLogged,
   refusalLogged,
   saveFallbackLogged,
   expectOneRefusalLogged,
@@ -33,7 +34,7 @@ import {
   refusedAnswer,
   useDependencyAnswers
 } from '../../common/test-helpers/dependency-answers.js'
-import { recordEcsLogLines } from '../../common/test-helpers/ecs-log-lines.js'
+import { recordCdpCheckedLines } from '../../common/test-helpers/ecs-log-lines.js'
 
 describe('#base — the section caption the installed journey names', () => {
   it('Should carry the caption of a page the journey captions', () => {
@@ -142,7 +143,7 @@ describe('#pageRoutes — a save refused as stale', () => {
     { slug: 'origin' },
     { get: () => null, post: staleSave }
   ).find((route) => route.method === 'POST')
-  const ecsLog = recordEcsLogLines()
+  const ecsLog = recordCdpCheckedLines()
 
   it('Should log the journey id and posted token, then redirect back to the page with staleAction', async () => {
     const request = journeyRequest('journey-1', {
@@ -161,14 +162,16 @@ describe('#pageRoutes — a save refused as stale', () => {
         '/notifications/journey-1/origin?from=notification-view&staleAction=1'
     })
     expect(ecsLog.lines()).toEqual([
-      ecsLine({
-        level: 'info',
-        fields: {
-          event: { reference: 'journey-1', reason: 'stale-concurrency-token' }
-        },
-        message:
-          'Save refused: the notification changed since the page was shown for postedConcurrencyToken 3'
-      })
+      ecsLine(
+        journeyLineLogged({
+          level: 'info',
+          message:
+            'Save refused: the notification changed since the page was shown',
+          journeyId: 'journey-1',
+          reason: 'stale-concurrency-token',
+          postedConcurrencyToken: 3
+        })
+      )
     ])
   })
 })
@@ -176,7 +179,7 @@ describe('#pageRoutes — a save refused as stale', () => {
 describe('#recoverableSave', () => {
   const fallbackResponse = { fallback: true }
   const fallback = () => fallbackResponse
-  const ecsLog = recordEcsLogLines()
+  const ecsLog = recordCdpCheckedLines()
   const answerWith = useDependencyAnswers()
 
   it('Should return the value of a save that succeeds and log nothing', async () => {
@@ -282,6 +285,7 @@ describe('#recoverableSave', () => {
       expect.objectContaining({
         'log.level': 'warn',
         message: BACKEND_REFUSAL_LOG_MESSAGE,
+        http: { response: { status_code: 503 } },
         event: { reference: 'journey-1' },
         error: expect.objectContaining({
           type: 'BackendRequestError',
@@ -326,7 +330,7 @@ describe('#recoverableSave', () => {
 })
 
 describe('#logRefusal', () => {
-  const ecsLog = recordEcsLogLines()
+  const ecsLog = recordCdpCheckedLines()
 
   it('Should write the whole ECS line through the service logger', () => {
     const request = journeyRequest('journey-1', { logger: createLogger() })

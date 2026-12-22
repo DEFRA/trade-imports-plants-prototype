@@ -29,14 +29,13 @@ import {
   authenticatedCredentials,
   backendJourneyId,
   backendNotification,
+  expectOneJourneyActionRefusedLogged,
   expectOneLogged,
   journeyRequest,
   recordingH
 } from './test-support.js'
-import {
-  organisationIdOf,
-  withOrganisationId
-} from '../../common/helpers/organisation-id.js'
+import { organisationIdOf } from '../../common/helpers/organisation-id.js'
+import { withRequestIds } from '../../common/helpers/request-context.js'
 import { obligationSet } from '../model/obligations/manifest.js'
 import {
   FLOW_ONLY_KEY,
@@ -193,10 +192,11 @@ describe('#amendableJourney', () => {
 
     expect(journey).toBeUndefined()
     expect((await store.get(journeyId)).status).toBe(status)
-    expectOneLogged(request.logger, {
-      level: 'info',
-      fields: { event: { reference: journeyId, reason: 'not-editable' } },
-      message: `Amend refused for status ${status}`
+    expectOneJourneyActionRefusedLogged(request.logger, {
+      journeyId,
+      reason: 'not-editable',
+      action: 'Amend',
+      status
     })
   }
 
@@ -247,10 +247,10 @@ describe('#amendableJourney against the backend', () => {
         url: `${notificationsUrl}/${backendJourneyId}/fulfilments`
       }
     ])
-    expectOneLogged(request.logger, {
-      level: 'info',
-      fields: { event: { reference: backendJourneyId, reason: 'not-found' } },
-      message: 'Amend refused'
+    expectOneJourneyActionRefusedLogged(request.logger, {
+      journeyId: backendJourneyId,
+      reason: 'not-found',
+      action: 'Amend'
     })
   })
 })
@@ -317,10 +317,10 @@ describe('#copyJourney', () => {
 
     expect(copied).toBeUndefined()
     expect(h.cookies).toEqual({})
-    expectOneLogged(request.logger, {
-      level: 'info',
-      fields: { event: { reference: sourceId, reason: 'not-found' } },
-      message: 'Copy refused'
+    expectOneJourneyActionRefusedLogged(request.logger, {
+      journeyId: sourceId,
+      reason: 'not-found',
+      action: 'Copy'
     })
   })
 })
@@ -410,9 +410,12 @@ describe('#listKnownJourneys against the backend', () => {
       }
     })
 
-    await withOrganisationId(organisationIdOf(request), async () => {
-      await listKnownJourneys(request, { page: 2 })
-    })
+    await withRequestIds(
+      { organisationId: organisationIdOf(request) },
+      async () => {
+        await listKnownJourneys(request, { page: 2 })
+      }
+    )
 
     const [backendRequest] = fetchMock.requests()
     expect(backendRequest.url).toBe(
