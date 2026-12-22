@@ -184,14 +184,17 @@ describe('#designerRecords derived columns', () => {
         }
       : {}
 
-  it('Should fill Commodity and Arrival from the answers where the row has none', async () => {
+  it('Should fill only Commodity from the answers where the row has none, leaving Arrival as listed', async () => {
     const { wrapped } = wrap({ answersOf })
 
     const listed = await wrapped.list({ page: 2 })
 
-    expect(listed.rows.find((row) => row.journeyId === 'GBN-4')).toMatchObject({
+    expect(listed.rows.find((row) => row.journeyId === 'GBN-4')).toEqual({
+      journeyId: 'GBN-4',
+      status: 'submitted',
       commodity: { name: 'Wood and cut trees' },
-      arrivalDate: '2026-10-03'
+      arrivalDate: null,
+      lateNotificationIndicator: false
     })
   })
 
@@ -203,13 +206,10 @@ describe('#designerRecords derived columns', () => {
     expect(listed.rows[0].commodity).toEqual({ name: ROSA })
   })
 
-  it('Should let the commodity and date filters match the filled columns', async () => {
+  it('Should let the commodity filter match the filled commodity', async () => {
     const { wrapped } = wrap({ answersOf })
 
     expect(await allIds(wrapped, { commodity: 'wood' })).toEqual(['GBN-4'])
-    expect(
-      await allIds(wrapped, { dateFrom: '2026-10-02', dateTo: '2026-10-04' })
-    ).toEqual(['GBN-4'])
   })
 })
 

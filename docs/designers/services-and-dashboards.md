@@ -199,8 +199,8 @@ plants-frontend unchanged. Only `stub.js` does, from
 - `records.js`: `designerRecords(setId, records)` wraps a release's records
   store. `npm run new:set` wires it into every release's gateway
   (`src/server/app/routes-<release>.js`). It adds filters and `counts()` to
-  the list (read by the `notification-search` stub), fills the Commodity and
-  Arrival columns (`derived-columns.js`), saves the release's notifications
+  the list (read by the `notification-search` stub), fills the Commodity
+  column (`derived-columns.js`), saves the release's notifications
   to `.cache/designer/data/<release>.json` in development, and on Reset also
   empties every stub store for that release.
 - `address-book.js` and `address-book-changes.js`: the `ins-address-book`

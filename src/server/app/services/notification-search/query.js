@@ -1,12 +1,9 @@
+import { isoDateFromDateParts, isRealDate } from '../../lib/validate/index.js'
 import { DEFAULT_TABS, STATUSES } from './filters.js'
 
-const YEAR_DIGITS = 4
-const MONTH_DIGITS = 2
-const LAST_MONTH = 12
 const WHOLE_NUMBER = /^\d+$/
 
-/** Error codes `filtersFromQuery` can report. The words a user sees belong in
- * the release's dashboard copy, keyed by these codes. */
+/** Error codes `filtersFromQuery` can report. */
 export const FILTER_ERRORS = Object.freeze({
   INVALID_DATE: 'invalid',
   TO_BEFORE_FROM: 'beforeFrom'
@@ -14,10 +11,6 @@ export const FILTER_ERRORS = Object.freeze({
 
 const trimmed = (value) => (typeof value === 'string' ? value.trim() : '')
 
-const pad = (value, digits) => value.padStart(digits, '0')
-
-/** The day, month and year a govukDateInput with `namePrefix: name` sends,
- * or the parts of an ISO date sent as `name` itself. */
 const dateParts = (query, name) => {
   const iso = trimmed(query[name])
   if (iso) {
@@ -33,23 +26,16 @@ const dateParts = (query, name) => {
 
 const isBlank = ({ day, month, year }) => !day && !month && !year
 
-/** `YYYY-MM-DD` for real calendar dates only; null otherwise. */
 const isoFrom = ({ day, month, year }) => {
+  const yearDigits = 4
   if (![day, month, year].every((part) => WHOLE_NUMBER.test(part))) {
     return null
   }
-  if (year.length !== YEAR_DIGITS) {
+  if (year.length !== yearDigits) {
     return null
   }
-  const [dayNumber, monthNumber, yearNumber] = [day, month, year].map(Number)
-  const date = new Date(Date.UTC(yearNumber, monthNumber - 1, dayNumber))
-  const real =
-    monthNumber >= 1 &&
-    monthNumber <= LAST_MONTH &&
-    date.getUTCDate() === dayNumber &&
-    date.getUTCMonth() === monthNumber - 1
-  return real
-    ? `${year}-${pad(month, MONTH_DIGITS)}-${pad(day, MONTH_DIGITS)}`
+  return isRealDate(Number(year), Number(month), Number(day))
+    ? isoDateFromDateParts({ day, month, year })
     : null
 }
 

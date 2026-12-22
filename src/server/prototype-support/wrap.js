@@ -42,9 +42,6 @@ const splitFilters = ({
   upstream
 })
 
-/** Every row the upstream store would list for these options, across all its
- * pages, in the order it sorts them, with the Commodity and Arrival columns
- * the upstream rows leave empty filled in (see `derived-columns.js`). */
 const allRows = async (records, upstream, derive) => {
   const first = await records.list({ ...upstream, page: 1 })
   const rows = [...first.rows]
@@ -79,8 +76,8 @@ const pageOfRows = (rows, page, size) => {
  * - **Filters on `list()`**: `status`, `commodity`, `late`, `dateFrom`,
  *   `dateTo` and `tab`, applied before paging. With none of them, `list()` is
  *   the upstream call.
- * - **Commodity and Arrival on every row**, filled from the notification's
- *   answers where the upstream row leaves them empty (`derived-columns.js`).
+ * - **Commodity on every row**, filled from the notification's answers where
+ *   the upstream row leaves it empty.
  * - **`counts()`**: totals by status, late and tab, for tab labels and filter
  *   counts. Status and tab filters are ignored when counting, so every tab
  *   shows its own number.
@@ -106,10 +103,10 @@ const pageOfRows = (rows, page, size) => {
  * `{ tabId: [statuses] }`; `DEFAULT_TABS` by default.
  * @param {boolean} [options.persist] - force saving on or off.
  * @param {string} [options.dir] - where saved data goes.
- * @param {object} [options.state] - the stub store's state (tests).
- * @param {object} [options.seed] - the seeder link (tests).
+ * @param {object} [options.state] - the stub store's state.
+ * @param {object} [options.seed] - the seeder link.
  * @param {Function} [options.answersOf] - reads a notification's answers for
- * the derived columns (tests).
+ * the Commodity column.
  * @returns {object} the wrapped records store.
  */
 export const wrapRecords = (setId, records, options = {}) => {

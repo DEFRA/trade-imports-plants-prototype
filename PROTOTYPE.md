@@ -78,8 +78,8 @@ Very close, with these differences. All of them are known.
 - **The "Address book" link in the header is deliberately dead.** The
   address book belongs to the Import Notification Service, which this
   prototype does not include. You never need it to see a change here.
-- **Commodity and Arrival are blank on the real journey's dashboard.** This
-  is a bug in the real service, not in your release: your release shows them.
+- **Commodity is blank on the real journey's dashboard.** This is a bug in
+  the real service, not in your release: your release shows it.
 - **Welsh is never shown.** The prototype only shows English. New words get
   `[Welsh needed]` until a translator provides the Welsh. Say "show me the
   Welsh" to see both side by side.

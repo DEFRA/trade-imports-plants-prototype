@@ -90,7 +90,7 @@
   ],
   "openQuestions": [
     "Should the backend work out lateness, or keep the flag the frontend sends?",
-    "The real list rows leave Commodity and Arrival empty today, because the list reads fields the plants pages never save. Which fields should the backend read?",
+    "The real list rows leave Commodity empty today, because the list reads a field the plants pages never save. Which field should the backend read?",
     "Are tabs a frontend idea only, or should the backend know them?"
   ],
   "notes": [
