@@ -44,18 +44,12 @@ const answersFromRecord = async (records, journeyId) => {
  *
  * @param {object} records - the upstream records store.
  * @param {object[]} rows - the rows its `list` answered.
- * @param {object} [options]
- * @param {Function} [options.answersOf] - `(records, journeyId) => answers`.
  */
-export const withDerivedColumns = async (
-  records,
-  rows,
-  { answersOf = answersFromRecord } = {}
-) =>
+export const withDerivedColumns = async (records, rows) =>
   Promise.all(
     rows.map(async (row) =>
       row.commodity
         ? row
-        : fillFromAnswers(row, await answersOf(records, row.journeyId))
+        : fillFromAnswers(row, await answersFromRecord(records, row.journeyId))
     )
   )

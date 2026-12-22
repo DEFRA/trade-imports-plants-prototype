@@ -42,14 +42,14 @@ const splitFilters = ({
   upstream
 })
 
-const allRows = async (records, upstream, derive) => {
+const allRows = async (records, upstream) => {
   const first = await records.list({ ...upstream, page: 1 })
   const rows = [...first.rows]
   for (let page = 2; page <= first.totalPages; page += 1) {
     rows.push(...(await records.list({ ...upstream, page })).rows)
   }
   return {
-    rows: await withDerivedColumns(records, rows, derive),
+    rows: await withDerivedColumns(records, rows),
     size: first.size || FALLBACK_PAGE_SIZE
   }
 }
@@ -103,15 +103,10 @@ const pageOfRows = (rows, page, size) => {
  * `{ tabId: [statuses] }`; `DEFAULT_TABS` by default.
  * @param {boolean} [options.persist] - force saving on or off.
  * @param {string} [options.dir] - where saved data goes.
- * @param {object} [options.state] - the stub store's state.
- * @param {object} [options.seed] - the seeder link.
- * @param {Function} [options.answersOf] - reads a notification's answers for
- * the Commodity column.
  * @returns {object} the wrapped records store.
  */
 export const wrapRecords = (setId, records, options = {}) => {
   const releaseTabs = options.tabs ?? DEFAULT_TABS
-  const derive = options.answersOf ? { answersOf: options.answersOf } : {}
   const persistence = recordsPersistence(setId, options)
   persistence.restore()
 
@@ -134,10 +129,10 @@ export const wrapRecords = (setId, records, options = {}) => {
       const listed = await records.list(upstream)
       return {
         ...listed,
-        rows: await withDerivedColumns(records, listed.rows, derive)
+        rows: await withDerivedColumns(records, listed.rows)
       }
     }
-    const { rows, size } = await allRows(records, upstream, derive)
+    const { rows, size } = await allRows(records, upstream)
     return pageOfRows(
       rows.filter((row) => matchesFilters(filters, row)),
       upstream.page,
@@ -152,7 +147,7 @@ export const wrapRecords = (setId, records, options = {}) => {
       { ...requested, status: null, tab: null },
       countedTabs
     )
-    const { rows } = await allRows(records, upstream, derive)
+    const { rows } = await allRows(records, upstream)
     return countRows(
       rows.filter((row) => matchesFilters(filters, row)),
       countedTabs

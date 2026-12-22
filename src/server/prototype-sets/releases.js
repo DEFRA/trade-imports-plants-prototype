@@ -3,6 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { formatMomentAsLongDay } from '../app/lib/validate/index.js'
+import { readJson } from '../prototype-support/persist.js'
 
 /** Where every set's folder lives. */
 export const SETS_DIR = fileURLToPath(new URL('../app/sets/', import.meta.url))
@@ -31,14 +32,6 @@ export const KINDS = Object.freeze({
  * 28 September, not the UTC day before.
  */
 export const longDate = (isoDate) => formatMomentAsLongDay(new Date(isoDate))
-
-const readJson = (file) => {
-  try {
-    return JSON.parse(readFileSync(file, 'utf8'))
-  } catch {
-    return null
-  }
-}
 
 const TABLE_SEPARATOR = /^\|\s*:?-{3,}/
 

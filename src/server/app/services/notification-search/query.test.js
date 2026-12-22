@@ -62,6 +62,13 @@ describe('#filtersFromQuery', () => {
     expect(values.dateFrom).toEqual({ day: '31', month: '2', year: '2026' })
   })
 
+  it('Should report a date in the years 0000 to 0099 as not real', () => {
+    const { filters, errors } = filtersFromQuery({ dateFrom: '0099-09-01' })
+
+    expect(errors).toEqual({ dateFrom: FILTER_ERRORS.INVALID_DATE })
+    expect(filters.dateFrom).toBeNull()
+  })
+
   it('Should report a "to" date before the "from" date, and drop the range', () => {
     const { filters, errors } = filtersFromQuery({
       dateFrom: '2026-10-10',

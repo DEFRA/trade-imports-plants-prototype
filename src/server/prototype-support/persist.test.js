@@ -4,6 +4,11 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import {
+  ecsError,
+  ecsLine,
+  recordCdpCheckedLines
+} from '../common/test-helpers/ecs-log-lines.js'
+import {
   dataFile,
   persistenceEnabled,
   readJson,
@@ -11,7 +16,18 @@ import {
   writeJson
 } from './persist.js'
 
+const BROKEN_JSON = '{ not json'
+
 const scratch = () => mkdtempSync(path.join(tmpdir(), 'designer-persist-'))
+
+const parseErrorOf = (text) => {
+  try {
+    JSON.parse(text)
+  } catch (err) {
+    return err
+  }
+  throw new Error(`${text} parsed`)
+}
 
 describe('#persistenceEnabled', () => {
   it('Should save data only in development', () => {
@@ -57,12 +73,32 @@ describe('#readJson and #writeJson', () => {
     const dir = scratch()
     const broken = path.join(dir, 'broken.json')
     const written = path.join(dir, 'written.json')
-    writeFileSync(broken, '{ not json')
+    writeFileSync(broken, BROKEN_JSON)
     writeJson(written, {})
     removeFile(written)
 
     expect(readJson(path.join(dir, 'missing.json'))).toBeNull()
     expect(readJson(broken)).toBeNull()
     expect(readJson(written)).toBeNull()
+  })
+})
+
+describe('#readJson of a file that does not parse', () => {
+  const ecsLog = recordCdpCheckedLines()
+
+  it('Should log a warning with the parse error', () => {
+    const broken = path.join(scratch(), 'broken.json')
+    writeFileSync(broken, BROKEN_JSON)
+    const message = `Ignoring unreadable JSON in ${broken}`
+
+    readJson(broken)
+
+    expect(ecsLog.linesWithMessage(message)).toEqual([
+      ecsLine({
+        level: 'warn',
+        message,
+        fields: { error: ecsError(parseErrorOf(BROKEN_JSON)) }
+      })
+    ])
   })
 })
