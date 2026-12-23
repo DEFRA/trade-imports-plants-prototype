@@ -6,9 +6,6 @@ const DATE_TEXT_FORMAT = 'd/M/yyyy'
 const DATE_TEXT_SHAPE = /^\d{1,2}\/\d{1,2}\/\d{4}$/
 const MONTHS_IN_YEAR = 12
 
-// Re-exported so callers keep importing the service zone from here; it lives
-// in `service-time-zone.js` only so that a test can substitute it. Calendar
-// dates do not go through it — see `formatCalendarDate` below.
 export { SERVICE_TIME_ZONE }
 
 /**
@@ -103,14 +100,10 @@ export const addUtcMonths = (date, months) => {
  */
 export const parseDateText = (raw) => {
   const text = String(raw ?? '').trim()
-  // date-fns reads `yyyy` as one to four digits, so without this guard
-  // `27/3/26` parses as the year 26 and slips under a `max` bound.
   if (!DATE_TEXT_SHAPE.test(text)) {
     return null
   }
   const parsed = parse(text, DATE_TEXT_FORMAT, new Date())
-  // `parse` returns a local-time Date; the calendar day it names is what
-  // matters, so it is re-anchored at midnight UTC.
   return isValid(parsed)
     ? new Date(
         Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate())
@@ -119,12 +112,30 @@ export const parseDateText = (raw) => {
 }
 
 /**
- * The shape the MoJ date picker itself writes back when `leadingZeros` is unset.
  * @param {Date} date
  * @returns {string} `d/m/yyyy`, no leading zeros.
  */
 export const formatDateText = (date) =>
   `${date.getUTCDate()}/${date.getUTCMonth() + 1}/${date.getUTCFullYear()}`
+
+/**
+ * @param {{day?: number|string, month?: number|string, year?: number|string}} [parts]
+ * @returns {string|undefined} `YYYY-MM-DD` written straight from the parts,
+ * with no time and no offset, or undefined when any part is missing or blank.
+ */
+export const isoDateFromDateParts = (parts) => {
+  const yearDigits = 4
+  const monthDigits = 2
+  const dayDigits = 2
+  const { day, month, year } = parts ?? {}
+  const [dd, mm, yyyy] = [day, month, year].map((part) =>
+    String(part ?? '').trim()
+  )
+  if (dd === '' || mm === '' || yyyy === '') {
+    return undefined
+  }
+  return `${yyyy.padStart(yearDigits, '0')}-${mm.padStart(monthDigits, '0')}-${dd.padStart(dayDigits, '0')}`
+}
 
 const DISPLAY_DATE_FORMAT = 'd MMM yyyy'
 const LONG_DATE_FORMAT = 'd MMMM yyyy'
@@ -136,25 +147,14 @@ const formatUtcComponents = (date, pattern = DISPLAY_DATE_FORMAT) =>
   )
 
 /**
- * Renders a **calendar date** — a day the user chose, carried on the wire as
- * `YYYY-MM-DD` and held in process as a `Date` whose UTC components are that
- * day.
- *
- * Read straight off the UTC components, because the value already *is* the
- * day: there is nothing to convert, and converting would only be safe while
- * the target zone is at or east of UTC.
- * @param {Date} date
+ * Renders a calendar date, read off its UTC components through no zone.
+ * @param {Date} date - A `Date` whose UTC components are the day.
  * @returns {string} e.g. `21 Jul 2026` for the calendar date `2026-07-21`.
  */
 export const formatCalendarDate = (date) => formatUtcComponents(date)
 
 /**
- * Takes a **moment** — something that happened at an instant, such as when a
- * notification was created or submitted — and renders the *day* it fell on in
- * {@link SERVICE_TIME_ZONE}. The time is discarded, hence the name.
- *
- * A notification submitted at `2026-09-10T23:35:39.455Z` happened on
- * 11 September in the UK, and showing the user 10 September would be wrong.
+ * Renders the day a moment fell on in {@link SERVICE_TIME_ZONE}, with no time.
  * @param {Date} date
  * @returns {string} e.g. `11 Sep 2026` for `2026-09-10T23:35:39.455Z`.
  */

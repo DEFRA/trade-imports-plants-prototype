@@ -18,7 +18,7 @@ import {
 import { config } from '../../../../config/config.js'
 import {
   ECS_PLATFORM_FIELDS,
-  recordEcsLogLines
+  recordCdpCheckedLines
 } from '../../test-helpers/ecs-log-lines.js'
 import { recordEmfDocuments } from '../../test-helpers/emf-documents.js'
 import { restoreConfigAfterEach } from '../../test-helpers/restore-config-after-each.js'
@@ -302,7 +302,7 @@ describe('request metrics', () => {
 })
 
 describe('request metrics registration', () => {
-  const ecsLog = recordEcsLogLines()
+  const ecsLog = recordCdpCheckedLines()
   restoreConfigAfterEach([PAGE_REQUEST_METRICS_ENABLED_KEY])
 
   test.each([
@@ -320,7 +320,8 @@ describe('request metrics registration', () => {
         {
           ...ECS_PLATFORM_FIELDS,
           'log.level': 'info',
-          message: `Request metrics registered, call-count metrics ${state}`
+          message: 'Request metrics registered',
+          tenant: { message: `callCountMetrics ${state}` }
         }
       ])
     }

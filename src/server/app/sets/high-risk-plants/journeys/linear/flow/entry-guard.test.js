@@ -30,7 +30,7 @@ import {
   hasCommittedNotificationAnswers
 } from './entry-guard.js'
 import { createLogger } from '../../../../../../common/helpers/logging/logger.js'
-import { recordEcsLogLines } from '../../../../../../common/test-helpers/ecs-log-lines.js'
+import { recordCdpCheckedLines } from '../../../../../../common/test-helpers/ecs-log-lines.js'
 import { recordEmfDocuments } from '../../../../../../common/test-helpers/emf-documents.js'
 
 const ENTRY_SLUG = commodityTypePage.slug
@@ -102,7 +102,7 @@ describe('#hasCommittedNotificationAnswers', () => {
 })
 
 describe('#entryGuardTarget', () => {
-  const ecsLog = recordEcsLogLines()
+  const ecsLog = recordCdpCheckedLines()
   beforeAll(() => {
     configureRecords(SET_ID, recordsStub)
     configureSession(SET_ID, sessionStub, SESSION_COOKIE_NAMES)

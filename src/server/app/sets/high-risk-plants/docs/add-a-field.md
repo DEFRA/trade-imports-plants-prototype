@@ -221,6 +221,13 @@ If it does, update the matching module under
 and add a test beside it — the mapper has no test file yet, so the first
 mapper field to be added creates `notification-mapper.test.js`.
 
+A date field goes to the backend as `YYYY-MM-DD`, built by
+`isoDateFromDateParts` in
+[`lib/validate/calendar.js`](../../../lib/validate/calendar.js) from the saved
+`{ day, month, year }`. A moment goes as an instant: RFC 3339 with a `Z`. See
+"Calendar dates and moments" in
+[`validation.md`](../../../docs/validation.md#calendar-dates-and-moments).
+
 This repository ships one mapper, and no outbox.
 
 If the backend has no field home, leave the mapper unchanged and add or update

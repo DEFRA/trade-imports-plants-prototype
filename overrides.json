@@ -115,6 +115,10 @@
       "why": "registers prototype-sets (the sample-journey set and the chooser at /) in place of the redirect to the default set, inside the same auth.enabled gate; and registers prototype-password (one import, one line, before and outside that gate), the shared password in front of every page when PROTOTYPE_PASSWORD is set, so server.js stays untouched"
     },
     {
+      "path": "src/server/common/helpers/start-server.test.js",
+      "why": "the start test's list of every line the server writes carries the prototype-password line, logged by the plugin src/server/router.js registers"
+    },
+    {
       "path": "src/server/app/routes.test.js",
       "why": "a second set is mounted, so seam reads name their set; / lists the sets rather than redirecting"
     },

@@ -123,9 +123,10 @@ describe('cancel amendment routes', () => {
         event: {
           reference: submitted.journeyId,
           reason: CANCEL_AMEND_REFUSAL.notInAmend
-        }
+        },
+        tenant: { message: `status ${SUBMITTED}` }
       },
-      message: `${CANCEL_AMEND_REFUSED_MESSAGE} for status ${SUBMITTED}`
+      message: CANCEL_AMEND_REFUSED_MESSAGE
     })
   })
 

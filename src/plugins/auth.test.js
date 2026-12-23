@@ -167,7 +167,7 @@ describe('auth plugin', () => {
       const server = await buildServer()
 
       const registration = expect(server.register(authPlugin)).rejects.toThrow(
-        'OIDC discovery at'
+        'OIDC discovery failed'
       )
       await stepThroughDiscoveryRetries()
       await registration

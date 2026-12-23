@@ -7,14 +7,14 @@ import { clearCallCountTotals } from '../call-counts/call-count-totals.js'
 import { recordEmfDocuments } from '../../test-helpers/emf-documents.js'
 import {
   ECS_PLATFORM_FIELDS,
-  recordEcsLogLines
+  recordCdpCheckedLines
 } from '../../test-helpers/ecs-log-lines.js'
 import {
   fetchMock,
   resetMocksAndConfigAfterTests
 } from '../../../app/engine/test-support.js'
 
-const ecsLog = recordEcsLogLines()
+const ecsLog = recordCdpCheckedLines()
 
 const OPERATION = 'replace-notification'
 const BACKEND_URL = 'http://backend.test/notifications/j-1'
@@ -109,7 +109,7 @@ describe('backendFetch', () => {
       )
     })
 
-    test('logs one warning with the failed connection and the operation in its message, and no other field', async () => {
+    test('logs one warning with the failed connection as its error and the backend call as event.action, and no other field', async () => {
       fetchMock.mockRejectOnce(connectTimedOut())
 
       await backendFetch(OPERATION, BACKEND_URL, INIT)
@@ -118,8 +118,8 @@ describe('backendFetch', () => {
         {
           ...ECS_PLATFORM_FIELDS,
           'log.level': 'warn',
-          message:
-            'Backend connection for replace-notification did not open, retrying once',
+          message: 'Backend connection did not open, retrying once',
+          event: { action: 'plants-backend/replace-notification' },
           error: {
             type: 'TypeError',
             message: 'fetch failed',

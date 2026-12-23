@@ -1,5 +1,5 @@
-import { journeyEventFields } from '../../../../../../../common/helpers/logging/log-fields.js'
-import { messageNaming } from '../../../../../../../common/helpers/logging/message-naming.js'
+import { journeyLogArguments } from '../../../../../../../common/helpers/logging/journey-log-arguments.js'
+import { organisationIdOf } from '../../../../../../../common/helpers/organisation-id.js'
 import { pagePath } from '../../../../../../shared/paths.js'
 import { TEMPLATES } from '../../config.js'
 import * as state from '../../../../../../engine/index.js'
@@ -58,10 +58,15 @@ export const DECLARATION_REFUSAL = Object.freeze({
 
 const refuseDeclaration = (request, h, journey, reason) => {
   request.logger.info(
-    journeyEventFields({ journeyId: journey.journeyId, reason }),
-    messageNaming('Declaration refused', {
-      concurrencyToken: journey.concurrencyToken
-    })
+    ...journeyLogArguments(
+      {
+        journeyId: journey.journeyId,
+        organisationId: organisationIdOf(request),
+        reason,
+        concurrencyToken: journey.concurrencyToken
+      },
+      'Declaration refused'
+    )
   )
   return h.redirect(pagePath(journey.journeyId, kit.CYA_SLUG))
 }

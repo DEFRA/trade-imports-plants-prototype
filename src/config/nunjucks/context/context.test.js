@@ -3,6 +3,10 @@ import {
   SET_ID
 } from '../../../server/app/sets/high-risk-plants/set.js'
 import { vi } from 'vitest'
+import {
+  ecsLine,
+  recordCdpCheckedLines
+} from '../../../server/common/test-helpers/ecs-log-lines.js'
 import { useInsFrontendBaseUrl } from '../../../server/common/test-helpers/use-ins-frontend-base-url.js'
 
 import {
@@ -11,7 +15,6 @@ import {
 } from '../../../server/common/helpers/call-counts/call-counts.js'
 
 const mockReadFileSync = vi.fn()
-const mockLoggerError = vi.fn()
 
 vi.mock('node:fs', async () => {
   const nodeFs = await import('node:fs')
@@ -21,9 +24,6 @@ vi.mock('node:fs', async () => {
     readFileSync: () => mockReadFileSync()
   }
 })
-vi.mock('../../../server/common/helpers/logging/logger.js', () => ({
-  createLogger: () => ({ error: (...args) => mockLoggerError(...args) })
-}))
 
 const registerSetMountAfterModuleReset = async () => {
   const { registerSetMount } =
@@ -34,7 +34,6 @@ const registerSetMountAfterModuleReset = async () => {
 describe('context and cache', () => {
   beforeEach(async () => {
     mockReadFileSync.mockReset()
-    mockLoggerError.mockReset()
     vi.resetModules()
     await registerSetMountAfterModuleReset()
   })
@@ -48,6 +47,7 @@ describe('context and cache', () => {
 
       beforeAll(async () => {
         contextImport = await import('./context.js')
+        await registerSetMountAfterModuleReset()
       })
 
       beforeEach(async () => {
@@ -186,26 +186,38 @@ describe('context and cache', () => {
     })
 
     describe('When webpack manifest file read fails', () => {
+      const logged = recordCdpCheckedLines({ resetModules: 'beforeAll' })
       let contextImport
 
       beforeAll(async () => {
         contextImport = await import('./context.js')
       })
 
-      beforeEach(() => {
+      beforeEach(async () => {
         mockReadFileSync.mockReturnValue(new Error('File not found'))
 
-        return contextImport.context(mockRequest)
+        await contextImport.context(mockRequest)
       })
 
-      test('Should log that the Webpack Manifest file is not available', () => {
-        expect(mockLoggerError).toHaveBeenCalledWith(
-          {
-            err: expect.any(SyntaxError),
-            manifestPath: expect.stringMatching(/assets-manifest\.json$/)
-          },
-          'Webpack assets-manifest.json not found'
-        )
+      test('Should log Webpack manifest could not be read with tenant.message manifestPath', () => {
+        expect(logged.lines()).toEqual([
+          ecsLine({
+            level: 'error',
+            message: 'Webpack manifest could not be read',
+            fields: {
+              tenant: {
+                message: expect.stringMatching(
+                  /^manifestPath \/.+\/\.public\/assets-manifest\.json$/
+                )
+              },
+              error: {
+                type: 'SyntaxError',
+                message: expect.any(String),
+                stack_trace: expect.stringContaining('SyntaxError')
+              }
+            }
+          })
+        ])
       })
     })
   })
@@ -292,7 +304,6 @@ describe('When auth.enabled is set to false', () => {
     vi.resetModules()
     await registerSetMountAfterModuleReset()
     mockReadFileSync.mockReset()
-    mockLoggerError.mockReset()
   })
   test('returns authEnabled=false in context', async () => {
     vi.doMock('../../config.js', async (importOriginal) => {
@@ -322,7 +333,6 @@ describe('When the configured INS base URL has a trailing slash', () => {
 
   beforeEach(async () => {
     mockReadFileSync.mockReset()
-    mockLoggerError.mockReset()
     vi.resetModules()
     ;({ config: freshlyImportedConfig } = await import('../../config.js'))
   })

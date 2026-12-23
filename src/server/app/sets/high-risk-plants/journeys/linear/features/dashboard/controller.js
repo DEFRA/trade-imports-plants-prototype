@@ -1,5 +1,4 @@
-import { journeyEventFields } from '../../../../../../../common/helpers/logging/log-fields.js'
-import { messageNaming } from '../../../../../../../common/helpers/logging/message-naming.js'
+import { journeyLogArguments } from '../../../../../../../common/helpers/logging/journey-log-arguments.js'
 import {
   createPath,
   createRoutePath,
@@ -100,14 +99,17 @@ export const renderDashboard = async (request, h) => {
 
 const listGet = async (request, h) => renderDashboard(request, h)
 
-const openNewNotification = async (request, h, { entry, startPlace }) => {
+const openNewNotification = async (request, h, { startPlace }) => {
   const journey = await startJourney(request, h)
   request.logger.info(
-    journeyEventFields({ journeyId: journey.journeyId }),
-    messageNaming('New notification opened', {
-      entry,
-      organisationId: organisationIdOf(request)
-    })
+    ...journeyLogArguments(
+      {
+        journeyId: journey.journeyId,
+        startPlace,
+        organisationId: organisationIdOf(request)
+      },
+      'New notification opened'
+    )
   )
   return h.redirect(
     kit.withTrail(pagePath(journey.journeyId, commodityTypePage.slug), [
@@ -118,14 +120,12 @@ const openNewNotification = async (request, h, { entry, startPlace }) => {
 
 const createPost = async (request, h) =>
   openNewNotification(request, h, {
-    entry: 'list-create',
     startPlace: kit.TRAIL_START.dashboard
   })
 
 const startGet = async (request, h) =>
   (
     await openNewNotification(request, h, {
-      entry: 'start',
       startPlace: kit.TRAIL_START.ins
     })
   ).header('Cache-Control', 'no-store')

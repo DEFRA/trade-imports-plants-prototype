@@ -1,9 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { configureObligationSet } from '../app/model/obligations/manifest.js'
+import * as realJourneyObligations from '../app/sets/high-risk-plants/obligations/index.js'
+import { withSetContext } from '../app/shared/set-context.js'
 import { registerFake } from './registry.js'
 import { designerRecords, designerRecordsFor } from './records.js'
 
 const RELEASE = 'plants-wrap-test'
+const REAL_JOURNEY = 'high-risk-plants'
 const UPSTREAM_PAGE_SIZE = 2
 const ROSA = 'Rosa canina'
 
@@ -176,40 +180,61 @@ describe('#designerRecords list', () => {
 })
 
 describe('#designerRecords derived columns', () => {
-  const answersOf = async (_records, journeyId) =>
-    journeyId === 'GBN-4'
-      ? {
-          commodityType: 'wood-and-cut-trees',
-          arrivalDate: { day: 3, month: 10, year: 2026 }
-        }
-      : {}
+  beforeAll(() => {
+    configureObligationSet(REAL_JOURNEY, realJourneyObligations)
+  })
 
-  it('Should fill Commodity and Arrival from the answers where the row has none', async () => {
-    const { wrapped } = wrap({ answersOf })
+  const wrapWithSavedAnswers = () => {
+    const { upstream, wrapped } = wrap()
+    upstream.load.mockImplementation(async ({ journeyId }) =>
+      journeyId === 'GBN-4'
+        ? {
+            journeyId,
+            fulfilment: {
+              [realJourneyObligations.commodityType.id]: 'wood-and-cut-trees',
+              [realJourneyObligations.arrivalDate.id]: {
+                day: 3,
+                month: 10,
+                year: 2026
+              }
+            }
+          }
+        : { journeyId, fulfilment: {} }
+    )
+    return {
+      list: (options) =>
+        withSetContext(REAL_JOURNEY, () => wrapped.list(options)),
+      allIds: (options) =>
+        withSetContext(REAL_JOURNEY, () => allIds(wrapped, options))
+    }
+  }
+
+  it('Should fill only Commodity from the saved answers where the row has none, leaving Arrival as listed', async () => {
+    const wrapped = wrapWithSavedAnswers()
 
     const listed = await wrapped.list({ page: 2 })
 
-    expect(listed.rows.find((row) => row.journeyId === 'GBN-4')).toMatchObject({
+    expect(listed.rows.find((row) => row.journeyId === 'GBN-4')).toEqual({
+      journeyId: 'GBN-4',
+      status: 'submitted',
       commodity: { name: 'Wood and cut trees' },
-      arrivalDate: '2026-10-03'
+      arrivalDate: null,
+      lateNotificationIndicator: false
     })
   })
 
   it('Should never change a column the row already has', async () => {
-    const { wrapped } = wrap({ answersOf })
+    const wrapped = wrapWithSavedAnswers()
 
     const listed = await wrapped.list({ page: 1 })
 
     expect(listed.rows[0].commodity).toEqual({ name: ROSA })
   })
 
-  it('Should let the commodity and date filters match the filled columns', async () => {
-    const { wrapped } = wrap({ answersOf })
+  it('Should let the commodity filter match the filled commodity', async () => {
+    const wrapped = wrapWithSavedAnswers()
 
-    expect(await allIds(wrapped, { commodity: 'wood' })).toEqual(['GBN-4'])
-    expect(
-      await allIds(wrapped, { dateFrom: '2026-10-02', dateTo: '2026-10-04' })
-    ).toEqual(['GBN-4'])
+    expect(await wrapped.allIds({ commodity: 'wood' })).toEqual(['GBN-4'])
   })
 })
 

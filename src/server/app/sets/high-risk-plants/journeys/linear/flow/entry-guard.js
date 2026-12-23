@@ -15,7 +15,7 @@ import {
 import { commodityTypePage } from '../features/commodity-type/page.js'
 import { buildInsFrontendUrl } from '../../../../../../common/helpers/ins-frontend-url.js'
 import { countEventInBackground } from '../../../../../../common/helpers/metrics/publish-metrics.js'
-import { journeyEventFields } from '../../../../../../common/helpers/logging/log-fields.js'
+import { eventFields } from '../../../../../../common/helpers/logging/log-fields.js'
 
 const journeyPrefix = () => `${setBase()}/notifications/`
 const ACTION_SLUGS = new Set(Object.values(notificationActionSlugs))
@@ -63,7 +63,7 @@ export const entryGuardTarget = async (request, h) => {
     return null
   }
   request.logger.info(
-    journeyEventFields({ journeyId: journey.journeyId }),
+    eventFields({ journeyId: journey.journeyId }),
     'No answer entered, sent to the first page'
   )
   countEventInBackground('journey.entry.redirect')

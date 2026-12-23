@@ -9,7 +9,7 @@ import { referenceDataUnavailable } from '../../app/services/reference-data-unav
 import { loggedBackendRefusal, stubH } from '../../app/engine/test-support.js'
 import {
   ECS_PLATFORM_FIELDS,
-  recordingLogger
+  cdpCheckedRecordingLogger
 } from '../test-helpers/ecs-log-lines.js'
 
 vi.mock('../../../auth/get-oidc-config.js', () => ({
@@ -44,7 +44,7 @@ describe('#errors', () => {
     await server.stop({ timeout: 0 })
   })
 
-  test('Should provide expected Not Found page', async () => {
+  test('Should render the Page not found page with a 404 for an unknown path', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/non-existent-path'
@@ -94,19 +94,18 @@ describe('#errors', () => {
 
 describe('#catchAll', () => {
   const errorPage = 'shared/error'
-  const REQUEST_FAILED_MESSAGE = 'Request failed'
   const JOURNEY_ID = 'journey-1'
   const boomRequest = (response, params = {}) => ({
     response,
     params,
-    logger: recordingLogger()
+    logger: cdpCheckedRecordingLogger()
   })
   const mockRequest = (statusCode, params) =>
     boomRequest(Boom.boomify(new Error('Page failed'), { statusCode }), params)
   const requestFailedLine = (statusCode, fields) => ({
     ...ECS_PLATFORM_FIELDS,
     'log.level': 'error',
-    message: REQUEST_FAILED_MESSAGE,
+    message: 'Request failed',
     http: { response: { status_code: statusCode } },
     ...fields
   })
@@ -185,7 +184,7 @@ describe('#catchAll', () => {
     ])
   })
 
-  test('Should log a reference data outage once, with its cause in the error and its dataset in the message', () => {
+  test('Should log a reference data outage once, with its cause in the error and its dataset in tenant.message', () => {
     const cause = new Error('connect ECONNREFUSED')
     const request = boomRequest(referenceDataUnavailable('countries', cause))
 
@@ -193,7 +192,7 @@ describe('#catchAll', () => {
 
     expect(request.logger.entries).toEqual([
       requestFailedLine(statusCodes.serviceUnavailable, {
-        message: `${REQUEST_FAILED_MESSAGE} for dataset countries`,
+        tenant: { message: 'dataset countries' },
         error: {
           type: 'Error',
           message: 'Reference data unavailable',
@@ -208,7 +207,7 @@ describe('#catchAll', () => {
   test('Should leave non-Boom responses untouched', () => {
     const request = {
       response: { statusCode: 302 },
-      logger: recordingLogger()
+      logger: cdpCheckedRecordingLogger()
     }
     const h = stubH(request)
 

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { runInZone } from '../../../common/test-helpers/run-in-zone.js'
+import {
+  EAST_OF_UTC,
+  runInZone,
+  WEST_OF_UTC
+} from '../../../common/test-helpers/run-in-zone.js'
+import { withServiceZoneWestOfUtc } from '../../../common/test-helpers/with-service-zone-west-of-utc.js'
 import {
   addUtcDays,
   addUtcMonths,
@@ -8,6 +13,7 @@ import {
   formatDateText,
   formatMomentAsDay,
   formatMomentAsLongDay,
+  isoDateFromDateParts,
   parseDateText,
   startOfDayInZone,
   startOfUtcDay
@@ -17,11 +23,60 @@ const utc = (year, month, day) => new Date(Date.UTC(year, month - 1, day))
 
 const UK_ZONE = 'Europe/London'
 
+const ARRIVAL_ISO_DATE = '2026-07-21'
+const ARRIVAL_DAY = new Date('2026-07-21T00:00:00.000Z')
+const ARRIVAL_DISPLAY = '21 Jul 2026'
+const PADDED_ISO_DATE = '2026-03-05'
+const SUBMITTED_MOMENT = new Date('2026-09-10T23:35:39.455Z')
+const SUBMITTED_DISPLAY = '11 Sep 2026'
+
+describe('#isoDateFromDateParts', () => {
+  it('writes the parts as a date with no time and no offset', () => {
+    expect(isoDateFromDateParts({ day: 21, month: 7, year: 2026 })).toBe(
+      ARRIVAL_ISO_DATE
+    )
+  })
+
+  it('zero-pads a single-digit day and month', () => {
+    expect(isoDateFromDateParts({ day: 5, month: 3, year: 2026 })).toBe(
+      PADDED_ISO_DATE
+    )
+  })
+
+  it('reads string parts the same as number parts', () => {
+    expect(isoDateFromDateParts({ day: '5', month: '3', year: '2026' })).toBe(
+      PADDED_ISO_DATE
+    )
+  })
+
+  it.each([
+    ['no parts at all', undefined],
+    ['an empty object', {}],
+    ['a missing day', { month: 7, year: 2026 }],
+    ['a missing month', { day: 21, year: 2026 }],
+    ['a missing year', { day: 21, month: 7 }],
+    ['blank parts', { day: '', month: '', year: '' }],
+    ['whitespace-only parts', { day: ' ', month: ' ', year: ' ' }],
+    ['one blank part', { day: '', month: 7, year: 2026 }]
+  ])('returns undefined for %s', (_label, parts) => {
+    expect(isoDateFromDateParts(parts)).toBeUndefined()
+  })
+
+  it.each([
+    ['east', EAST_OF_UTC],
+    ['west', WEST_OF_UTC]
+  ])('writes the same date with the process zone %s of UTC', (_side, zone) => {
+    runInZone(zone, () => {
+      expect(isoDateFromDateParts({ day: 21, month: 7, year: 2026 })).toBe(
+        ARRIVAL_ISO_DATE
+      )
+    })
+  })
+})
+
 describe('#formatCalendarDate', () => {
   it('renders the day the user chose, read off its UTC components', () => {
-    expect(formatCalendarDate(new Date('2026-07-21T00:00:00.000Z'))).toBe(
-      '21 Jul 2026'
-    )
+    expect(formatCalendarDate(ARRIVAL_DAY)).toBe(ARRIVAL_DISPLAY)
   })
 
   it('keeps the three-letter month date-fns produces', () => {
@@ -29,14 +84,29 @@ describe('#formatCalendarDate', () => {
       '29 Sep 2026'
     )
   })
+
+  it.each([
+    ['east', EAST_OF_UTC],
+    ['west', WEST_OF_UTC]
+  ])('renders the same day with the process zone %s of UTC', (_side, zone) => {
+    runInZone(zone, () => {
+      expect(formatCalendarDate(ARRIVAL_DAY)).toBe(ARRIVAL_DISPLAY)
+    })
+  })
+
+  it('renders the same day with the service zone west of UTC, where a moment moves back a day', () =>
+    withServiceZoneWestOfUtc(
+      () => import('./calendar.js'),
+      (calendar) => {
+        expect(calendar.formatMomentAsDay(ARRIVAL_DAY)).toBe('20 Jul 2026')
+        expect(calendar.formatCalendarDate(ARRIVAL_DAY)).toBe(ARRIVAL_DISPLAY)
+      }
+    ))
 })
 
 describe('#formatMomentAsDay', () => {
   it('renders the UK day it happened, not the UTC one', () => {
-    // 23:35 UTC on the 10th is 00:35 on the 11th in London during BST.
-    expect(formatMomentAsDay(new Date('2026-09-10T23:35:39.455Z'))).toBe(
-      '11 Sep 2026'
-    )
+    expect(formatMomentAsDay(SUBMITTED_MOMENT)).toBe(SUBMITTED_DISPLAY)
   })
 
   it('agrees with the UTC day outside British Summer Time', () => {
@@ -44,6 +114,18 @@ describe('#formatMomentAsDay', () => {
       '10 Jan 2026'
     )
   })
+
+  it.each([
+    ['east', EAST_OF_UTC],
+    ['west', WEST_OF_UTC]
+  ])(
+    'renders the same UK day with the process zone %s of UTC',
+    (_side, zone) => {
+      runInZone(zone, () => {
+        expect(formatMomentAsDay(SUBMITTED_MOMENT)).toBe(SUBMITTED_DISPLAY)
+      })
+    }
+  )
 })
 
 describe('#startOfUtcDay', () => {
@@ -56,7 +138,6 @@ describe('#startOfUtcDay', () => {
 
 describe('#startOfDayInZone', () => {
   it('takes the London day, not the UTC one, in the hour they disagree', () => {
-    // 00:30 on 12 August in London is still 23:30 on the 11th in UTC.
     expect(startOfDayInZone(new Date('2026-08-11T23:30:00Z'), UK_ZONE)).toEqual(
       utc(2026, 8, 12)
     )

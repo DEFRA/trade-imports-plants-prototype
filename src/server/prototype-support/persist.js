@@ -52,11 +52,10 @@ export const dataFile = (dir, setId, name) =>
   path.join(dir, name ? `${setId}.${name}.json` : `${setId}.json`)
 
 /**
- * Reads a JSON file written by `writeJson`.
+ * Reads a JSON file.
  *
- * A missing file is the normal first-run case. A file that no longer parses
- * is reported and treated as missing, so a bad file can never stop the
- * prototype starting; the next save replaces it.
+ * A missing file answers null. A file that does not parse is logged at warn
+ * and also answers null, so a bad file can never stop the prototype starting.
  *
  * @param {string} file - the file to read.
  * @returns {*} the parsed value, or null when there is nothing usable.
@@ -67,10 +66,8 @@ export const readJson = (file) => {
   }
   try {
     return JSON.parse(readFileSync(file, 'utf8'))
-  } catch (error) {
-    createLogger().warn(
-      `Ignoring saved designer data in ${file}: ${error.message}`
-    )
+  } catch (err) {
+    createLogger().warn({ err }, `Ignoring unreadable JSON in ${file}`)
     return null
   }
 }

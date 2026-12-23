@@ -1,4 +1,4 @@
-import { withOrganisationId } from '../../common/helpers/organisation-id.js'
+import { withRequestIds } from '../../common/helpers/request-context.js'
 import { recordEmfDocuments } from '../../common/test-helpers/emf-documents.js'
 import {
   okAnswer,
@@ -71,7 +71,8 @@ const operationCatalogue = [
   referenceDataCall('get-ports-of-entry', () => fetchPortsOfEntry(), [])
 ]
 
-const asOrganisation = (call) => withOrganisationId(ORGANISATION_ID, call)
+const asOrganisation = (call) =>
+  withRequestIds({ organisationId: ORGANISATION_ID }, call)
 
 describe('each plants-backend, address-book and reference-data call is recorded under its fixed operation name', () => {
   const answerWith = useDependencyAnswers()

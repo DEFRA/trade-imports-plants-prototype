@@ -1,5 +1,4 @@
-import { journeyEventFields } from '../../../../../../../common/helpers/logging/log-fields.js'
-import { messageNaming } from '../../../../../../../common/helpers/logging/message-naming.js'
+import { journeyLogArguments } from '../../../../../../../common/helpers/logging/journey-log-arguments.js'
 import {
   dashboardPath,
   hubPath,
@@ -40,13 +39,14 @@ const copyPost = async (request, h) => {
   } catch (error) {
     if (isStaleConcurrencyRefusal(error)) {
       request.logger.info(
-        journeyEventFields({
-          journeyId: request.params.journeyId,
-          reason: kit.STALE_CONCURRENCY_REASON
-        }),
-        messageNaming('Copy refused as stale', {
-          postedConcurrencyToken: request.payload?.concurrencyToken
-        })
+        ...journeyLogArguments(
+          {
+            journeyId: request.params.journeyId,
+            reason: kit.STALE_CONCURRENCY_REASON,
+            postedConcurrencyToken: request.payload?.concurrencyToken
+          },
+          'Copy refused as stale'
+        )
       )
       return h.redirect(`${sourceViewPath(request)}?staleAction=1`)
     }

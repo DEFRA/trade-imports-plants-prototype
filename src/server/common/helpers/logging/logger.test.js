@@ -1,11 +1,12 @@
 import { createLogger } from './logger.js'
 import {
   ECS_PLATFORM_FIELDS,
-  recordEcsLogLines
+  ecsLine,
+  recordCdpCheckedLines
 } from '../../test-helpers/ecs-log-lines.js'
 
 describe('createLogger', () => {
-  const ecsLog = recordEcsLogLines()
+  const ecsLog = recordCdpCheckedLines()
 
   test('Should write a fatal line from a child logger in ECS, with the child bindings', () => {
     createLogger()
@@ -22,20 +23,78 @@ describe('createLogger', () => {
     ])
   })
 
+  test('Should write a line logged with hapi tags without the tags field', () => {
+    createLogger().info({ tags: ['cache'] }, 'Cache up')
+
+    expect(ecsLog.lines()).toEqual([
+      ecsLine({ level: 'info', message: 'Cache up' })
+    ])
+  })
+
   test('Should write an err as the ECS error with its type, message, own code and stack trace', () => {
-    const err = Object.assign(new Error('connection refused'), {
-      code: 'ECONNREFUSED'
+    const err = Object.assign(new Error('token stale'), {
+      code: 'STALE_CONCURRENCY_TOKEN'
     })
 
-    createLogger().warn({ err }, 'Backend unreachable')
+    createLogger().warn({ err }, 'Save refused')
 
     expect(ecsLog.lines()[0].error).toEqual({
       type: 'Error',
-      message: 'connection refused',
-      code: 'ECONNREFUSED',
-      stack_trace: expect.stringMatching(/^Error: connection refused\n/)
+      message: 'token stale',
+      code: 'STALE_CONCURRENCY_TOKEN',
+      stack_trace: expect.stringMatching(/^Error: token stale\n/)
     })
   })
+
+  test('Should write a numeric err code as the ECS error code text', () => {
+    const err = Object.assign(new Error('The operation was aborted'), {
+      code: 23
+    })
+
+    createLogger().warn({ err }, 'Call timed out')
+
+    expect(ecsLog.lines()[0].error.code).toBe('23')
+  })
+
+  test("Should write an err with no code of its own as the ECS error with its cause's code", () => {
+    const err = new Error('fetch failed', {
+      cause: Object.assign(new Error('connect refused'), {
+        code: 'ECONNREFUSED'
+      })
+    })
+
+    createLogger().warn({ err }, 'Call failed')
+
+    expect(ecsLog.lines()).toEqual([
+      ecsLine({
+        level: 'warn',
+        message: 'Call failed',
+        fields: {
+          error: {
+            type: 'Error',
+            message: 'fetch failed',
+            code: 'ECONNREFUSED',
+            stack_trace: expect.stringMatching(/^Error: fetch failed\n/)
+          }
+        }
+      })
+    ])
+  })
+
+  test.each([[null], ['']])(
+    'Should write an err whose code is %o as the ECS error with no code',
+    (code) => {
+      const err = Object.assign(new Error('upstream refused'), { code })
+
+      createLogger().warn({ err }, 'Save refused')
+
+      expect(ecsLog.lines()[0].error).toEqual({
+        type: 'Error',
+        message: 'upstream refused',
+        stack_trace: expect.stringMatching(/^Error: upstream refused\n/)
+      })
+    }
+  )
 
   test.each([
     ['text', 'access_denied', 'access_denied'],

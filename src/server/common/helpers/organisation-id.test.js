@@ -1,12 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import {
-  currentOrganisationId,
-  enterOrganisationIdForTests,
-  organisationIdOf,
-  sessionOrganisationId,
-  withOrganisationId
-} from './organisation-id.js'
+import { organisationIdOf, sessionOrganisationId } from './organisation-id.js'
 
 describe('sessionOrganisationId', () => {
   it('Should prefer organisationId over currentRelationshipId when both are set', () => {
@@ -40,21 +34,5 @@ describe('organisationIdOf', () => {
     expect(organisationIdOf({})).toBeUndefined()
     expect(organisationIdOf(null)).toBeUndefined()
     expect(organisationIdOf(undefined)).toBeUndefined()
-  })
-})
-
-describe('organisation id binding', () => {
-  afterEach(() => {
-    enterOrganisationIdForTests(undefined)
-  })
-
-  it('Should scope currentOrganisationId to withOrganisationId and restore after', () => {
-    enterOrganisationIdForTests('outer-org')
-
-    withOrganisationId('org-scoped', () => {
-      expect(currentOrganisationId()).toBe('org-scoped')
-    })
-
-    expect(currentOrganisationId()).toBe('outer-org')
   })
 })

@@ -19,21 +19,20 @@ import {
 import { configureSession } from './persistence/session.js'
 import { BackendRequestError } from '../services/persistence/records/errors.js'
 import { markErrorLogged } from '../../common/helpers/logging/logged-error.js'
-import { journeyEventFields } from '../../common/helpers/logging/log-fields.js'
-import { messageNaming } from '../../common/helpers/logging/message-naming.js'
+import { namedValuesText } from '../../common/helpers/logging/named-values-text.js'
+import { JOURNEY_ACTION_REFUSED_MESSAGE } from './journey.js'
 import {
-  ECS_PLATFORM_FIELDS,
-  recordingLogger
+  ecsError,
+  ecsLine,
+  cdpCheckedRecordingLogger
 } from '../../common/test-helpers/ecs-log-lines.js'
 import { records as recordsReal } from '../services/persistence/records/real/index.js'
 import { records as recordsStub } from '../services/persistence/records/stub/index.js'
 import { session as sessionStub } from '../services/persistence/session/stub.js'
 import { currentSetId } from '../shared/set-context.js'
 import { pagePath } from '../shared/paths.js'
-import {
-  enterOrganisationIdForTests,
-  organisationIdOf
-} from '../../common/helpers/organisation-id.js'
+import { organisationIdOf } from '../../common/helpers/organisation-id.js'
+import { enterRequestIdsForTests } from '../../common/helpers/request-context.js'
 
 export const authenticatedCredentials = Object.freeze({
   contactId: 2100010101,
@@ -43,15 +42,17 @@ export const authenticatedCredentials = Object.freeze({
 })
 
 export const authenticatedActor = Object.freeze({
-  id: '2100010101',
+  id: String(authenticatedCredentials.contactId),
   source: 'dynamics-contact',
   userType: 'B2C',
-  displayName: 'Andrew Farmer',
-  organisationId: '5900001'
+  displayName: authenticatedCredentials.name,
+  organisationId: authenticatedCredentials.organisationId
 })
 
 export const registerTestRequestLogger = (server) => {
-  server.decorate('request', 'logger', () => recordingLogger(), { apply: true })
+  server.decorate('request', 'logger', () => cdpCheckedRecordingLogger(), {
+    apply: true
+  })
 }
 
 export const registerTestSessionAuth = (server) => {
@@ -134,59 +135,82 @@ export const stubH = (request, { writesStateToRequest = false } = {}) => {
   }
 }
 
-export { recordingLogger }
+export { ecsLine, cdpCheckedRecordingLogger }
 
-/** The whole ECS line for `message` at `level`, with `fields` as written. */
-export const ecsLine = ({ level, message, fields = {} }) => ({
-  ...ECS_PLATFORM_FIELDS,
-  'log.level': level,
-  message,
-  ...fields
-})
-
-/** Asserts the logger holds exactly one line, the whole ECS line given. */
 export const expectOneLogged = (logger, logged) =>
   expect(logger.entries).toEqual([ecsLine(logged)])
 
-/** The refusal as logged: the journey id and reason as its event, at info, with
- * the other details and the error codes named in its message. */
+export const journeyLineLogged = ({
+  level,
+  message,
+  journeyId,
+  reason,
+  organisationId,
+  error,
+  statusCode,
+  ...values
+}) => {
+  const tenantMessage = namedValuesText(values)
+  const hasTenant = organisationId !== undefined || tenantMessage !== undefined
+  return {
+    level,
+    message,
+    fields: {
+      event: { reference: journeyId, reason },
+      ...(hasTenant
+        ? { tenant: { id: organisationId, message: tenantMessage } }
+        : {}),
+      error,
+      http:
+        statusCode === undefined
+          ? undefined
+          : { response: { status_code: statusCode } }
+    }
+  }
+}
+
+export const journeyActionRefusedLogged = (refusal) =>
+  journeyLineLogged({
+    level: 'info',
+    message: JOURNEY_ACTION_REFUSED_MESSAGE,
+    ...refusal
+  })
+
+export const expectOneJourneyActionRefusedLogged = (logger, refusal) =>
+  expectOneLogged(logger, journeyActionRefusedLogged(refusal))
+
 export const refusalLogged = ({
   journeyId,
   reason,
   errorCodes = [],
   ...details
-}) => ({
-  level: 'info',
-  message: messageNaming(REFUSAL_LOG_MESSAGE, { ...details, errorCodes }),
-  fields: journeyEventFields({ journeyId, reason })
-})
+}) =>
+  journeyLineLogged({
+    level: 'info',
+    message: REFUSAL_LOG_MESSAGE,
+    journeyId,
+    reason,
+    ...details,
+    errorCodes
+  })
 
 export const expectNoRefusalLogged = (logger) =>
   expect(
-    logger.entries.filter(({ message }) =>
-      message.startsWith(REFUSAL_LOG_MESSAGE)
-    )
+    logger.entries.filter(({ message }) => message === REFUSAL_LOG_MESSAGE)
   ).toEqual([])
 
 export const expectOneRefusalLogged = (logger, refusal) =>
   expectOneLogged(logger, refusalLogged(refusal))
 
-/** The save fallback as logged: the journey id as its event, at warn, with the ids
- * the page passed named in its message, and err, when given, as its `error`. */
-export const saveFallbackLogged = ({ journeyId, err, ...ids }) => ({
-  level: 'warn',
-  message: messageNaming(SAVE_FALLBACK_LOG_MESSAGE, ids),
-  fields: {
-    ...journeyEventFields({ journeyId }),
-    ...(err ? { error: errorLogged(err) } : {})
-  }
-})
-
-const errorLogged = (err) => ({
-  type: err.name,
-  message: err.message,
-  stack_trace: expect.stringMatching(new RegExp(`^${err.name}: `))
-})
+export const saveFallbackLogged = ({ journeyId, err, ...ids }) =>
+  journeyLineLogged({
+    level: 'warn',
+    message: SAVE_FALLBACK_LOG_MESSAGE,
+    journeyId,
+    ...ids,
+    error: err === undefined ? undefined : ecsError(err),
+    statusCode: err?.status
+  })
 
 export const expectOneSaveFallbackLogged = (logger, fallback) =>
   expectOneLogged(logger, saveFallbackLogged(fallback))
@@ -223,7 +247,7 @@ export const journeyRequest = (
     payload: {},
     query: {},
     headers: {},
-    logger: recordingLogger(),
+    logger: cdpCheckedRecordingLogger(),
     auth: {
       isAuthenticated: true,
       credentials: authenticatedCredentials
@@ -236,7 +260,7 @@ export const journeyRequest = (
       ...overrides.state
     }
   }
-  enterOrganisationIdForTests(organisationIdOf(request))
+  enterRequestIdsForTests({ organisationId: organisationIdOf(request) })
   return request
 }
 

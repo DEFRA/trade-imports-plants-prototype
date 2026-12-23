@@ -2,13 +2,16 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { formatMomentAsLongDay } from '../app/lib/validate/index.js'
+import { readJson } from '../prototype-support/persist.js'
+
 /** Where every set's folder lives. */
 export const SETS_DIR = fileURLToPath(new URL('../app/sets/', import.meta.url))
 
-/** The real plants journey: plants-frontend's, updated by the weekly sync. */
+/** The real plants journey's set id. */
 export const REAL_JOURNEY = 'high-risk-plants'
 
-/** The one-page set kept to prove the host can serve more than one. */
+/** The placeholder set's id. */
 export const PLACEHOLDER = 'sample-journey'
 
 /**
@@ -23,27 +26,12 @@ export const KINDS = Object.freeze({
   placeholder: { order: 4, tag: 'Placeholder', colour: 'grey' }
 })
 
-const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'Europe/London'
-})
-
 /**
  * `2026-09-27T10:00:00.000Z` -> `27 September 2026`, the GOV.UK date style,
  * on the UK calendar: a release made at 00:28 BST on 28 September is dated
  * 28 September, not the UTC day before.
  */
-export const longDate = (isoDate) => DATE_FORMAT.format(new Date(isoDate))
-
-const readJson = (file) => {
-  try {
-    return JSON.parse(readFileSync(file, 'utf8'))
-  } catch {
-    return null
-  }
-}
+export const longDate = (isoDate) => formatMomentAsLongDay(new Date(isoDate))
 
 const TABLE_SEPARATOR = /^\|\s*:?-{3,}/
 
